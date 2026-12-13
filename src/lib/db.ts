@@ -132,7 +132,10 @@ export function shuffleArray<T>(arr: T[]): T[] {
 
 export function pickRandom5ForCategory(cat: Category) {
   if (cat.id === "stretch") return [...cat.items];
-  return shuffleArray(cat.items).slice(0, 5);
+  // 등록된 영상 운동은 매번 최대 2개까지 우선 포함
+  const custom = shuffleArray(cat.items.filter((it) => it.custom)).slice(0, 2);
+  const rest = shuffleArray(cat.items.filter((it) => !custom.includes(it)));
+  return shuffleArray([...custom, ...rest.slice(0, 5 - custom.length)]);
 }
 
 export function pickRandom5ByDifficulty(cat: Category, diff: string) {

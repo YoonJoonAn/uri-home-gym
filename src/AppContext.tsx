@@ -4,6 +4,7 @@ import type { DB, Gender, Role } from "./types";
 import { buildTodayMarkdown, loadDB, localDateStr, personalDefaults, saveDB } from "./lib/db";
 import { personalSnapshot, runSync, settingsKey, stampIds } from "./lib/cloudSync";
 import { supabase, cloudEnabled } from "./lib/supabase";
+import { applyCustomExercises, fetchCustomExercises } from "./lib/customExercises";
 
 export interface Me {
   nickname: string;
@@ -52,6 +53,8 @@ export interface AppCtx {
   syncState: SyncStatus;
   syncNow: () => Promise<void>;
   mfaPending: boolean;
+  exVersion: number; // 등록 운동이 바뀔 때마다 증가
+  reloadExercises: () => void;
 }
 
 const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
@@ -172,6 +175,22 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })();
     return () => { alive = false; };
   }, [uid, profileTick]);
+
+  // 관리자·사장님이 등록한 영상 운동 불러오기
+  const [exVersion, setExVersion] = useState(0);
+  const reloadExercises = useCallback(() => setExVersion((v) => v + 1), []);
+  useEffect(() => {
+    if (!cloudEnabled) return;
+    let alive = true;
+    (async () => {
+      const rows = uid ? await fetchCustomExercises() : [];
+      if (!alive) return;
+      applyCustomExercises(rows);
+      setExTick((t) => t + 1);
+    })();
+    return () => { alive = false; };
+  }, [uid, session?.access_token, exVersion]);
+  const [exTick, setExTick] = useState(0);
 
   // 화면에서 쓰는 "현재 사용자" (클라우드/로컬 공통 형태)
   const localUser = db.currentUser && db.users[db.currentUser];
@@ -339,7 +358,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     writeToday
   };
 
-  const value: AppCtx = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile, aal, refreshAal, syncState, syncNow,
+  const value: AppCtx = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile, aal, refreshAal, syncState, syncNow, exVersion: exTick, reloadExercises,
     // 관리자·사장님·알바는 Google OTP(aal2) 필수
     mfaPending: cloudEnabled && !!me && ["admin", "owner", "staff"].includes(me.role) && aal !== "aal2" };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

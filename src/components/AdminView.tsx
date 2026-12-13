@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useApp } from "../AppContext";
 import { ROLE_LABEL, supabase } from "../lib/supabase";
+import ExerciseManager from "./ExerciseManager";
 
 // ---------------------------------------------------------------
 // 관리자 콘솔: 회원 조회, 사장님 지정/회수
@@ -98,6 +99,7 @@ export default function AdminView() {
           관리자 권한은 서버(DB)에서만 부여되며, Google OTP 2단계 인증을 통과해야 동작합니다.
         </p>
       </div>
+      <ExerciseManager scope="global" />
       <Console />
     </div>
   );

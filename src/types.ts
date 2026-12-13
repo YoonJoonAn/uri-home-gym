@@ -22,6 +22,9 @@ export interface ExerciseItem {
   frames?: string[];
   src?: string;
   repsPerCycle?: number;
+  custom?: boolean; // 관리자·사장님이 등록한 영상 운동
+  customId?: string;
+  scope?: string;
 }
 
 export interface Category {

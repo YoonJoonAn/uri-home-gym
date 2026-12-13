@@ -58,7 +58,8 @@ function RandomMenu({ P }: { P: ReturnType<typeof createPlayer> }) {
 }
 
 export default function WorkoutView({ active }: { active?: boolean }) {
-  const { db, update, toast, obsidian, me: account, cloud } = useApp();
+  const { db, update, toast, obsidian, me: account, cloud, exVersion } = useApp();
+  void exVersion; // 등록 운동이 바뀌면 다시 그림
   const cloudMember = cloud && !!account; // 클라우드 로그인 시 이용권·출석·호출은 서버 데이터
   const { P, videoRef } = usePlayer();
   const S = P.S;
@@ -187,8 +188,8 @@ export default function WorkoutView({ active }: { active?: boolean }) {
                     {st.embedId ? (
                       <iframe
                         title={st.title}
-                        src={`https://www.youtube-nocookie.com/embed/${st.embedId}?rel=0&playsinline=1`}
-                        allow="encrypted-media; picture-in-picture"
+                        src={`https://www.youtube-nocookie.com/embed/${st.embedId}?rel=0&playsinline=1&autoplay=1&mute=1&loop=1&playlist=${st.embedId}&modestbranding=1`}
+                        allow="autoplay; encrypted-media; picture-in-picture"
                         referrerPolicy="strict-origin-when-cross-origin"
                         style={{ width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }}
                       />
