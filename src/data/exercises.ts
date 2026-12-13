@@ -1,4 +1,4 @@
-// 운동 데이터 (legacy/app.js 에서 이전)
+// 운동 데이터
 import type { Category, GymMachine } from "../types";
 
 export const CATEGORIES: Category[] = [

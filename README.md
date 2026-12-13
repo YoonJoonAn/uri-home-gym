@@ -1,7 +1,6 @@
 # 🏋️ 우리집 헬린이 · 홈트 & 헬스장 통합 루틴
 
 Next.js · React · TypeScript · Tailwind CSS 로 만든 홈트레이닝 & 헬스장 운영 통합 웹앱입니다.
-(이전 바닐라 JS 버전은 `legacy/` 폴더에 보관되어 있습니다.)
 
 ## 개발
 ```bash
