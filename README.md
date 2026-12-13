@@ -22,4 +22,8 @@ npm run build    # dist/ 생성
 2. `main` 에 push 하면 `.github/workflows/deploy.yml` 이 빌드·배포합니다.
 3. `https://yoonjoonan.github.io/uri-home-gym/` 에서 확인합니다.
 
-> 주의: 현재 데이터는 각 사용자 브라우저의 localStorage 에만 저장됩니다. (서버 없음)
+## 로그인·권한 (admin / 사장님 / 알바 / 회원)
+[docs/SETUP_SUPABASE.md](docs/SETUP_SUPABASE.md) 를 따라 Supabase 를 연결하면 서버 인증(MFA 포함)과 권한이 활성화됩니다.
+연결하지 않으면 기존 로컬 체험 모드로 동작합니다.
+
+> 주의: 운동 기록·신체정보 등은 아직 각자 브라우저의 localStorage 에 저장됩니다. (서버 동기화는 다음 단계)

@@ -1,19 +1,20 @@
 import { useState } from "react";
 import { useApp } from "../AppContext.jsx";
 import { addDays } from "../lib/db.js";
+import { ROLE_LABEL, supabase } from "../lib/supabase.js";
 
 function MemberPanel({ ga }) {
-  const { db } = useApp();
-  const me = ga.members[0];
+  const { me } = useApp();
+  const mem = ga.members[0];
   return (
     <div className="grid-2">
       <div className="panel-card">
         <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>🎫 내 회원권 · 회비 확인</h3>
         <div className="stat-box" style={{ fontSize: "0.84rem", lineHeight: 1.7 }}>
           지점: <strong>{ga.branchName}</strong><br />
-          회원명: <strong>{db.currentUser || me.name}</strong><br />
-          회비 상태: <strong>{me.feePaid ? "납부 완료" : "미납"}</strong><br />
-          이용 가능일: <strong>{me.expireDate}</strong>까지
+          회원명: <strong>{(cloudMe => cloudMe?.nickname)(me) || ga.members[0].name}</strong><br />
+          회비 상태: <strong>{mem.feePaid ? "납부 완료" : "미납"}</strong><br />
+          이용 가능일: <strong>{mem.expireDate}</strong>까지
         </div>
       </div>
       <div className="panel-card">
@@ -136,28 +137,108 @@ function OwnerPanel({ ga }) {
   );
 }
 
+
+// 사장님 콘솔: 서버(DB)에 실제로 저장되는 지점 공지 · 알바 등록
+function OwnerConsole() {
+  const { toast, me } = useApp();
+  const [branch, setBranch] = useState(null);
+  const [form, setForm] = useState({ name: "", notice: "" });
+  const [staff, setStaff] = useState([]);
+  const [nick, setNick] = useState("");
+
+  async function load() {
+    const { data: b } = await supabase.from("branches").select("id, name, notice").eq("owner_id", (await supabase.auth.getUser()).data.user.id).maybeSingle();
+    setBranch(b);
+    if (b) setForm({ name: b.name, notice: b.notice });
+    const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "staff");
+    const ids = (roles || []).map((r) => r.user_id);
+    if (!ids.length) return setStaff([]);
+    const { data: ps } = await supabase.from("profiles").select("id, nickname").in("id", ids);
+    setStaff(ps || []);
+  }
+  useEffect(() => { load(); }, []);
+
+  async function saveBranch(e) {
+    e.preventDefault();
+    const { error } = await supabase.from("branches").update({ name: form.name.trim(), notice: form.notice.trim() }).eq("id", branch.id);
+    if (error) return toast("저장 실패: " + error.message);
+    toast("지점 정보가 서버에 저장되었습니다!"); load();
+  }
+  async function addStaff(e) {
+    e.preventDefault();
+    const { error } = await supabase.rpc("owner_add_staff", { p_nickname: nick });
+    if (error) return toast("등록 실패: " + (error.message.includes("not found") ? "해당 닉네임의 회원이 없습니다." : error.message.includes("plain member") ? "일반회원만 알바로 등록할 수 있습니다." : error.message));
+    setNick(""); toast("알바로 등록했습니다!"); load();
+  }
+  async function removeStaff(u) {
+    const { error } = await supabase.rpc("owner_remove_staff", { p_user: u.id });
+    if (error) return toast("해제 실패: " + error.message);
+    toast("알바 권한을 해제했습니다."); load();
+  }
+
+  if (!branch) return <div className="panel-card" style={{ marginBottom: 14 }}>소속 지점 정보를 불러오는 중이거나, 아직 지점이 지정되지 않았습니다. (관리자에게 문의)</div>;
+  return (
+    <div className="grid-2" style={{ marginBottom: 14 }}>
+      <div className="panel-card">
+        <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>☁️ 내 지점 (서버 저장)</h3>
+        <form className="form-grid" onSubmit={saveBranch}>
+          <label className="form-field full">지점명<input required maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
+          <label className="form-field full">공지사항<input maxLength={300} value={form.notice} onChange={(e) => setForm({ ...form, notice: e.target.value })} /></label>
+          <button className="btn-primary full-btn">지점·공지 저장</button>
+        </form>
+      </div>
+      <div className="panel-card">
+        <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>🧑‍💼 알바 등록 (닉네임, 서버 저장)</h3>
+        <form onSubmit={addStaff} style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+          <input required placeholder="가입한 회원의 닉네임" value={nick} onChange={(e) => setNick(e.target.value)} style={{ flex: 1 }} />
+          <button className="btn-primary">등록</button>
+        </form>
+        <div className="stage-list">
+          {staff.length === 0 && <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>등록된 알바가 없습니다.</div>}
+          {staff.map((u) => (
+            <div className="stage-item" key={u.id}>
+              <div className="stage-name">{u.nickname}</div>
+              <button className="btn-secondary" onClick={() => removeStaff(u)}>해제</button>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function GymAdminView() {
-  const { db, update } = useApp();
+  const { db, update, cloud, me } = useApp();
   const ga = db.gymAdmin;
-  const setRole = (role) => update((d) => { d.gymAdmin.role = role; });
+  // 클라우드 모드: 서버가 정한 권한 이상의 화면은 열 수 없음 (비로그인=일반회원)
+  const serverRole = cloud ? (me?.role || "member") : "owner";
+  const allowed = serverRole === "member" ? ["member"] : serverRole === "staff" ? ["member", "staff"] : ["member", "staff", "owner"];
+  const role = allowed.includes(ga.role) ? ga.role : "member";
+  const setRole = (r) => allowed.includes(r) && update((d) => { d.gymAdmin.role = r; });
   return (
     <div className="view-section active">
       <div className="panel-card" style={{ marginBottom: 14 }}>
         <div className="routine-header">
           <h2>🏢 지점 · 운영 · 직원호출 관리 (2차 기획)</h2>
           <div className="env-switch">
-            <button className={"env-btn" + (ga.role === "member" ? " active" : "")} onClick={() => setRole("member")}>🏋️ 일반회원</button>
-            <button className={"env-btn" + (ga.role === "staff" ? " active" : "")} onClick={() => setRole("staff")}>🧑‍💼 알바</button>
-            <button className={"env-btn" + (ga.role === "owner" ? " active" : "")} onClick={() => setRole("owner")}>👑 사장님</button>
+            <button className={"env-btn" + (role === "member" ? " active" : "")} onClick={() => setRole("member")}>🏋️ 일반회원</button>
+            {allowed.includes("staff") && <button className={"env-btn" + (role === "staff" ? " active" : "")} onClick={() => setRole("staff")}>🧑‍💼 알바</button>}
+            {allowed.includes("owner") && <button className={"env-btn" + (role === "owner" ? " active" : "")} onClick={() => setRole("owner")}>👑 사장님</button>}
           </div>
         </div>
         <div className="tip-box" style={{ marginTop: 0 }}>
           📢 <strong>[{ga.branchName}] 공지:</strong> {ga.notice}
         </div>
       </div>
-      {ga.role === "member" && <MemberPanel ga={ga} />}
-      {ga.role === "staff" && <StaffPanel ga={ga} />}
-      {ga.role === "owner" && <OwnerPanel ga={ga} />}
+      {cloud && (
+        <div className="tip-box" style={{ marginBottom: 14, marginTop: 0 }}>
+          🔐 내 계정 권한: <strong>{me ? ROLE_LABEL[me.role] : "비로그인(체험)"}</strong> · 아래 출퇴근·호출·회원 연장 데이터는 아직 <strong>이 기기에만 저장되는 연습용</strong>입니다. (지점·공지·알바 등록은 서버에 저장)
+        </div>
+      )}
+      {cloud && serverRole === "owner" && <OwnerConsole />}
+      {role === "member" && <MemberPanel ga={ga} />}
+      {role === "staff" && <StaffPanel ga={ga} />}
+      {role === "owner" && <OwnerPanel ga={ga} />}
     </div>
   );
 }

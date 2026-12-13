@@ -4,11 +4,11 @@ import { CATEGORIES, HOME_EQUIP_OPTIONS } from "../data/exercises.js";
 import { buildTodayMarkdown, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db.js";
 
 function AuthCard() {
-  const { db, update, toast } = useApp();
+  const { db, update, toast, me, cloud, auth, setGateOpen } = useApp();
   const [tab, setTab] = useState("login");
   const [f, setF] = useState({ nick: "", pass: "", email: "", birth: "", gender: "M", lNick: "", lPass: "" });
   const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const u = db.currentUser && db.users[db.currentUser];
+  const u = me;
 
   async function signup(e) {
     e.preventDefault();
@@ -34,18 +34,20 @@ function AuthCard() {
 
   return (
     <div className="panel-card">
-      <h2 style={{ fontSize: "1rem", marginBottom: 8 }}>🔐 회원가입 · 로그인 (SHA-256 암호화 로컬 DB)</h2>
+      <h2 style={{ fontSize: "1rem", marginBottom: 8 }}>🔐 회원가입 · 로그인 {cloud ? "(보안 서버 인증)" : "(SHA-256 암호화 로컬 DB)"}</h2>
       <p style={{ fontSize: "0.78rem", color: "var(--muted)", marginBottom: 12 }}>
-        개인정보 보호를 위해 비밀번호는 브라우저 Web Crypto SHA-256으로 단방향 해시 암호화되어 내 기기에만 저장됩니다.
+        {cloud ? "계정 정보는 보안 인증 서버(Supabase)에서 관리되며 비밀번호는 암호화되어 저장됩니다." : "개인정보 보호를 위해 비밀번호는 브라우저 Web Crypto SHA-256으로 단방향 해시 암호화되어 내 기기에만 저장됩니다."}
       </p>
       {u ? (
         <div className="stat-box" style={{ marginBottom: 12 }}>
           <div style={{ fontSize: "0.84rem", lineHeight: 1.6 }}>
             닉네임: <strong>{u.nickname}</strong> ({u.gender === "M" ? "남성" : "여성"})<br />
-            이메일: {maskEmail(u.email)} · 암호: SHA-256 해시 보호됨
+            이메일: {maskEmail(u.email)} · {cloud ? "서버 인증" : "암호: SHA-256 해시 보호됨"}
           </div>
-          <button className="btn-secondary" style={{ marginTop: 8 }} onClick={() => { update((d) => { d.currentUser = null; }); toast("로그아웃되었습니다."); }}>로그아웃</button>
+          <button className="btn-secondary" style={{ marginTop: 8 }} onClick={async () => { if (cloud) { await auth.signOut(); setGateOpen(true); } else { update((d) => { d.currentUser = null; }); } toast("로그아웃되었습니다."); }}>로그아웃</button>
         </div>
+      ) : cloud ? (
+        <button className="btn-primary" onClick={() => setGateOpen(true)}>🔐 로그인 / 회원가입 하기</button>
       ) : (
         <div>
           <div className="ctrl-group" style={{ marginBottom: 10 }}>

@@ -1,5 +1,6 @@
-import { createContext, useCallback, useContext, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { buildTodayMarkdown, loadDB, localDateStr, saveDB } from "./lib/db.js";
+import { supabase, cloudEnabled } from "./lib/supabase.js";
 
 const Ctx = createContext(null);
 export const useApp = () => useContext(Ctx);
@@ -28,7 +29,61 @@ export function AppProvider({ children }) {
   }, []);
 
   // ---- 로그인 게이트 ----
-  const [gateOpen, setGateOpen] = useState(() => !(db.currentUser && db.users[db.currentUser]));
+  const [gateOpen, setGateOpen] = useState(() => cloudEnabled || !(db.currentUser && db.users[db.currentUser]));
+
+  // ---- 클라우드(Supabase) 인증: 설정이 있을 때만 사용. 없으면 기존 로컬 모드 ----
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null); // { nickname, gender, role, branchId }
+  const [authReady, setAuthReady] = useState(!cloudEnabled);
+  const [profileTick, setProfileTick] = useState(0);
+
+  useEffect(() => {
+    if (!supabase) return;
+    supabase.auth.getSession().then(({ data }) => { setSession(data.session); setAuthReady(true); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_evt, sess) => setSession(sess));
+    return () => sub.subscription.unsubscribe();
+  }, []);
+
+  const uid = session?.user?.id;
+  useEffect(() => {
+    if (!supabase) return;
+    if (!uid) { setProfile(null); return; }
+    let alive = true;
+    (async () => {
+      const [p, r] = await Promise.all([
+        supabase.from("profiles").select("nickname, gender").eq("id", uid).maybeSingle(),
+        supabase.from("user_roles").select("role, branch_id").eq("user_id", uid).maybeSingle()
+      ]);
+      if (!alive) return;
+      setProfile({
+        nickname: p.data?.nickname || "회원",
+        gender: p.data?.gender || "M",
+        role: r.data?.role || "member",
+        branchId: r.data?.branch_id || null
+      });
+      setGateOpen(false);
+    })();
+    return () => { alive = false; };
+  }, [uid, profileTick]);
+
+  // 화면에서 쓰는 "현재 사용자" (클라우드/로컬 공통 형태)
+  const localUser = db.currentUser && db.users[db.currentUser];
+  const me = cloudEnabled
+    ? (session && profile ? { nickname: profile.nickname, gender: profile.gender, email: session.user.email, role: profile.role, branchId: profile.branchId, cloud: true } : null)
+    : (localUser ? { nickname: localUser.nickname, gender: localUser.gender, email: localUser.email, passUpdatedAt: localUser.passUpdatedAt, role: "member", cloud: false } : null);
+
+  const auth = {
+    signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
+    signUp: ({ email, password, nickname, gender, birth }) =>
+      supabase.auth.signUp({ email, password, options: { data: { nickname, gender, birth } } }),
+    signOut: () => supabase.auth.signOut(),
+    updatePassword: (password) => supabase.auth.updateUser({ password }),
+    nicknameAvailable: async (nickname) => {
+      const { data, error } = await supabase.rpc("nickname_available", { p_nickname: nickname });
+      return error ? true : data; // 조회 실패 시 서버 unique 제약이 최종 방어
+    }
+  };
+  const refreshProfile = useCallback(() => setProfileTick((n) => n + 1), []);
 
   // ---- Obsidian (File System Access API, localhost 전용) ----
   const dirHandle = useRef(null);
@@ -106,6 +161,6 @@ export function AppProvider({ children }) {
     writeToday
   };
 
-  const value = { db, dbRef, update, toast, toastState, gateOpen, setGateOpen, obsidian };
+  const value = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

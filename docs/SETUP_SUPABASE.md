@@ -1,0 +1,56 @@
+# Supabase 설정 가이드 (admin / 사장님 / 알바 / 회원)
+
+권한은 화면이 아니라 **DB(RLS + 서버 함수)** 가 강제합니다. 설정하지 않으면 앱은 기존 "로컬 체험 모드"로만 동작합니다.
+
+## 1. 프로젝트 만들기
+1. https://supabase.com 에서 가입 → **New project** (리전: Northeast Asia/Seoul 권장).
+2. 프로젝트 생성 후 **Project Settings → API** 에서 두 값을 확인합니다.
+   - `Project URL`
+   - `anon public` key  ← 브라우저 공개용 키(안전). **`service_role` key 는 절대 앱/GitHub 에 넣지 마세요.**
+
+## 2. DB 구조·권한 적용
+**SQL Editor** 에 `supabase/migrations/001_init.sql` 전체를 붙여넣고 **Run** 합니다.
+(로컬 Postgres 로 23개 공격 시나리오 테스트를 통과한 스크립트입니다.)
+
+## 3. Auth 보안 설정 (Authentication → Settings)
+- **Confirm email**: ON (이메일 인증 후 로그인)
+- **Minimum password length**: 8 이상
+- **Multi-factor (TOTP)**: Enabled — 관리자 2단계 인증에 필수
+- **Site URL**: `https://yoonjoonan.github.io/uri-home-gym/` , Redirect URLs 에도 같은 주소 추가
+- (선택) CAPTCHA, 로그인 시도 rate limit 설정
+
+## 4. 앱에 연결 (GitHub)
+저장소 **Settings → Secrets and variables → Actions → Variables** 에 추가:
+- `VITE_SUPABASE_URL` = Project URL
+- `VITE_SUPABASE_ANON_KEY` = anon public key
+
+그 후 `main` 에 push(또는 Actions 에서 *Run workflow*) 하면 연결된 상태로 배포됩니다.
+로컬 개발은 `.env.example` 을 `.env.local` 로 복사해 값을 넣습니다.
+
+## 5. 첫 admin(마스터) 만들기 — 앱에서는 만들 수 없습니다
+1. 앱에서 admin 으로 쓸 이메일로 **일반 회원가입**하고 이메일 인증을 완료합니다.
+2. Supabase **SQL Editor** 에서 한 번만 실행합니다 (대시보드 접근 = 최고 권한이 곧 admin 의 신원 증명):
+```sql
+update public.user_roles set role = 'admin'
+ where user_id = (select id from auth.users where email = '관리자이메일@example.com');
+```
+3. 앱에 다시 로그인 → **🛡️ 관리자** 탭 → 인증 앱(Google Authenticator 등)으로 QR 등록 → 6자리 코드 입력.
+   MFA 를 통과해야만 회원 조회/사장님 지정이 동작합니다.
+
+## 6. 사장님 등록 흐름
+1. 사장님이 될 사람이 일반 회원가입.
+2. admin 이 **🛡️ 관리자** 탭에서 닉네임 검색 → 지점명 입력 → **사장님 지정** (지점이 함께 생성됨).
+3. 사장님은 **🏢 지점·운영 → 사장님** 에서 지점 공지 수정, 닉네임으로 알바 등록/해제.
+
+## 보안 요약
+| 위협 | 방어 |
+|---|---|
+| 가입 정보에 `role: admin` 끼워넣기 | 가입 트리거가 메타데이터 role 을 무시, 항상 member |
+| 개발자 도구로 내 role 수정 | `user_roles` 클라이언트 쓰기 권한 없음(조회만) |
+| 관리자 비밀번호 유출 | MFA(aal2) 없으면 admin 함수·조회 모두 거부 |
+| 사장님이 다른 지점/관리자 건드림 | RLS 로 자기 지점만, 일반회원만 알바 지정 가능 |
+| 비로그인 조회 | anon 은 테이블 접근 불가 (닉네임 중복확인 함수만 허용) |
+
+## 아직 서버로 옮기지 않은 것 (다음 단계)
+운동 기록·신체정보·출퇴근·직원 호출·회원 이용권 연장은 아직 각자 기기의 localStorage 입니다.
+다음 단계에서 테이블(RLS 포함)로 옮겨 기기 간 동기화와 지점 단위 공유를 구현합니다.

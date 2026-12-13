@@ -31,7 +31,7 @@ function usePlayer() {
 }
 
 export default function WorkoutView({ active }) {
-  const { db, update, toast, obsidian } = useApp();
+  const { db, update, toast, obsidian, me: account } = useApp();
   const { P, videoRef } = usePlayer();
   const S = P.S;
   const [memo, setMemo] = useState("");
@@ -81,7 +81,7 @@ export default function WorkoutView({ active }) {
     const msg = callMsg.trim();
     if (!msg) return;
     const time = new Date().toTimeString().slice(0, 5);
-    update((d) => { d.gymAdmin.calls.unshift({ sender: d.currentUser || "일반회원", msg, time, done: false }); });
+    update((d) => { d.gymAdmin.calls.unshift({ sender: account?.nickname || "일반회원", msg, time, done: false }); });
     setCallMsg(""); setCallOpen(false);
     toast("직원에게 호출 메시지가 전송되었습니다!");
   }

@@ -39,9 +39,11 @@ export function BirthPicker({ value, onChange }) {
 }
 
 export default function AuthGate() {
-  const { db, update, toast, setGateOpen } = useApp();
+  const { db, update, toast, setGateOpen, cloud, auth } = useApp();
   const [tab, setTab] = useState("login");
-  const [loginNick, setLoginNick] = useState("");
+  const [loginNick, setLoginNick] = useState(""); // 클라우드 모드에서는 이메일
+  const [cloudEmail, setCloudEmail] = useState("");
+  const [busy, setBusy] = useState(false);
   const [loginPass, setLoginPass] = useState("");
   const [nick, setNick] = useState("");
   const [pass, setPass] = useState("");
@@ -63,6 +65,13 @@ export default function AuthGate() {
 
   async function onLogin(e) {
     e.preventDefault();
+    if (cloud) {
+      setBusy(true);
+      const { error } = await auth.signIn(loginNick.trim(), loginPass);
+      setBusy(false);
+      if (error) return toast(error.message.includes("Email not confirmed") ? "이메일 인증을 먼저 완료해 주세요." : "이메일 또는 암호가 올바르지 않습니다.");
+      return toast("로그인되었습니다!"); // 게이트는 로그인 완료 후 자동으로 닫힙니다
+    }
     const nickname = loginNick.trim();
     const u = db.users[nickname];
     if (!u) return toast("등록되지 않은 닉네임입니다.");
@@ -75,6 +84,17 @@ export default function AuthGate() {
   async function onSignup(e) {
     e.preventDefault();
     const nickname = nick.trim();
+    if (cloud) {
+      if (nickname.length < 2 || nickname.length > 20) return toast("닉네임은 2~20자로 입력해 주세요.");
+      if (!checkPasswordRules(pass, nickname).valid) return toast("암호 보안 규정을 모두 충족해 주세요 (8자 이상·영문·숫자·특수문자·연속문자 제외).");
+      setBusy(true);
+      if (!(await auth.nicknameAvailable(nickname))) { setBusy(false); return toast("이미 사용 중인 닉네임입니다."); }
+      const { data, error } = await auth.signUp({ email: cloudEmail.trim(), password: pass, nickname, gender, birth });
+      setBusy(false);
+      if (error) return toast(error.message.includes("already") ? "이미 가입된 이메일입니다." : "가입 실패: " + error.message);
+      if (!data.session) { setTab("login"); return toast("가입 완료! 이메일 인증 링크를 확인한 뒤 로그인해 주세요."); }
+      return toast(`${nickname}님 가입 완료!`);
+    }
     if (!checkPasswordRules(pass, nickname).valid) {
       return toast("암호 보안 규정을 모두 충족해 주세요 (8자 이상·영문·숫자·특수문자·연속문자 제외).");
     }
@@ -105,9 +125,9 @@ export default function AuthGate() {
 
         {tab === "login" ? (
           <form className="form-grid" onSubmit={onLogin}>
-            <label className="form-field full">닉네임<input type="text" required placeholder="닉네임 입력" value={loginNick} onChange={(e) => setLoginNick(e.target.value)} /></label>
+            <label className="form-field full">{cloud ? "이메일" : "닉네임"}<input type={cloud ? "email" : "text"} required placeholder={cloud ? "이메일 입력" : "닉네임 입력"} value={loginNick} onChange={(e) => setLoginNick(e.target.value)} /></label>
             <label className="form-field full">암호<input type="password" required placeholder="암호 입력" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} /></label>
-            <button type="submit" className="btn-primary full-btn">보안 로그인</button>
+            <button type="submit" className="btn-primary full-btn" disabled={busy}>보안 로그인</button>
           </form>
         ) : (
           <form onSubmit={onSignup} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -124,20 +144,24 @@ export default function AuthGate() {
                 ))}
               </div>
             </div>
-            <div className="form-field">
-              <span>이메일</span>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 6, alignItems: "center" }}>
-                <input type="text" required placeholder="아이디" value={emailId} onChange={(e) => setEmailId(e.target.value)} />
-                <span style={{ color: "#f1f5f9", fontWeight: 700 }}>@</span>
-                <select value={domainSel} onChange={(e) => setDomainSel(e.target.value)}>
-                  <option value="custom">직접 입력</option>
-                  {DOMAINS.map((dm) => <option key={dm} value={dm}>{dm}</option>)}
-                </select>
+            {cloud ? (
+              <label className="form-field">이메일 (로그인 아이디 · 인증 메일이 발송됩니다)<input type="email" required placeholder="example@email.com" value={cloudEmail} onChange={(e) => setCloudEmail(e.target.value)} /></label>
+            ) : (
+              <div className="form-field">
+                <span>이메일</span>
+                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 6, alignItems: "center" }}>
+                  <input type="text" required placeholder="아이디" value={emailId} onChange={(e) => setEmailId(e.target.value)} />
+                  <span style={{ color: "#f1f5f9", fontWeight: 700 }}>@</span>
+                  <select value={domainSel} onChange={(e) => setDomainSel(e.target.value)}>
+                    <option value="custom">직접 입력</option>
+                    {DOMAINS.map((dm) => <option key={dm} value={dm}>{dm}</option>)}
+                  </select>
+                </div>
+                {domainSel === "custom" && (
+                  <input type="text" placeholder="이메일 @ 뒤 직접 입력 (예: naver.com)" style={{ marginTop: 4 }} value={domainCustom} onChange={(e) => setDomainCustom(e.target.value)} />
+                )}
               </div>
-              {domainSel === "custom" && (
-                <input type="text" placeholder="이메일 @ 뒤 직접 입력 (예: naver.com)" style={{ marginTop: 4 }} value={domainCustom} onChange={(e) => setDomainCustom(e.target.value)} />
-              )}
-            </div>
+            )}
             <div className="form-field">
               <span>생년월일 (년·월·일 또는 달력 아이콘 클릭)</span>
               <BirthPicker value={birth} onChange={setBirth} />
@@ -145,7 +169,7 @@ export default function AuthGate() {
             <label className="form-field">성별
               <select value={gender} onChange={(e) => setGender(e.target.value)}><option value="M">남성</option><option value="F">여성</option></select>
             </label>
-            <button type="submit" className="btn-primary full-btn" style={{ marginTop: 4 }}>암호화 회원가입</button>
+            <button type="submit" className="btn-primary full-btn" style={{ marginTop: 4 }} disabled={busy}>{cloud ? "회원가입" : "암호화 회원가입"}</button>
           </form>
         )}
 

@@ -1,18 +1,25 @@
 import { useState } from "react";
 import { useApp } from "../AppContext.jsx";
 import { checkPasswordRules, localDateStr, maskEmail, sha256 } from "../lib/db.js";
+import { ROLE_LABEL } from "../lib/supabase.js";
 
 export default function ProfileView() {
-  const { db, update, toast, setGateOpen } = useApp();
+  const { db, update, toast, setGateOpen, me, cloud, auth } = useApp();
   const [newPass, setNewPass] = useState("");
   const [qna, setQna] = useState("");
-  const u = db.currentUser && db.users[db.currentUser];
+  const u = me;
 
   async function changePass(e) {
     e.preventDefault();
     if (!u) return toast("로그인 후 암호를 변경할 수 있습니다.");
-    if (!checkPasswordRules(newPass, db.currentUser).valid) {
+    if (!checkPasswordRules(newPass, u.nickname).valid) {
       return toast("새 암호도 8자 이상·영문·숫자·특수문자 포함 및 연속문자 제외 규칙을 지켜주세요.");
+    }
+    if (cloud) {
+      const { error } = await auth.updatePassword(newPass);
+      if (error) return toast("암호 변경 실패: " + error.message);
+      setNewPass("");
+      return toast("암호가 안전하게 변경되었습니다!");
     }
     const hash = await sha256(db.currentUser + ":" + newPass);
     update((d) => { d.users[d.currentUser].passHash = hash; d.users[d.currentUser].passUpdatedAt = localDateStr(); });
@@ -20,13 +27,15 @@ export default function ProfileView() {
     toast("암호가 안전하게 변경되었습니다!");
   }
 
-  function logout() {
+  async function logout() {
+    if (cloud) { await auth.signOut(); setGateOpen(true); return toast("로그아웃되었습니다."); }
     update((d) => { d.currentUser = null; });
     setGateOpen(true);
     toast("로그아웃되었습니다.");
   }
 
   function deleteAccount() {
+    if (cloud) return toast("계정 삭제는 관리자에게 문의해 주세요. (Q&A 건의함)");
     if (!db.currentUser) return;
     update((d) => { delete d.users[d.currentUser]; d.currentUser = null; });
     setGateOpen(true);
@@ -52,7 +61,7 @@ export default function ProfileView() {
               <>
                 닉네임: <strong>{u.nickname}</strong> ({u.gender === "M" ? "남성" : "여성"})<br />
                 이메일: {maskEmail(u.email)}<br />
-                최근 암호 변경일: <strong>{u.passUpdatedAt || "오늘"}</strong> (1달에 1회 변경 권장)
+                {cloud ? <>권한: <strong>{ROLE_LABEL[u.role]}</strong></> : <>최근 암호 변경일: <strong>{u.passUpdatedAt || "오늘"}</strong> (1달에 1회 변경 권장)</>}
               </>
             ) : (
               <>현재 <strong>튜토리얼(비회원)</strong> 모드입니다. 로그인하시면 회원정보와 암호 관리를 이용하실 수 있습니다.</>

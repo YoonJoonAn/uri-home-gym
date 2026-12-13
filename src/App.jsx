@@ -8,6 +8,7 @@ import AccountView from "./components/AccountView.jsx";
 import ProfileView from "./components/ProfileView.jsx";
 import GymAdminView from "./components/GymAdminView.jsx";
 import InfoView from "./components/InfoView.jsx";
+import AdminView from "./components/AdminView.jsx";
 
 const TABS = [
   ["workout", "🏋️ 오늘의 운동"],
@@ -18,11 +19,11 @@ const TABS = [
   ["gym", "🏢 지점·운영"],
   ["profile", "👤 프로필"]
 ];
+const ADMIN_TAB = ["admin", "🛡️ 관리자"];
 
 export default function App() {
-  const { db, toastState, gateOpen } = useApp();
+  const { toastState, gateOpen, me } = useApp();
   const [view, setView] = useState("workout");
-  const loggedIn = !!(db.currentUser && db.users[db.currentUser]);
 
   return (
     <>
@@ -30,14 +31,14 @@ export default function App() {
       <div className="container">
         <div className="main-nav">
           <div className="nav-tabs">
-            {TABS.map(([id, label]) => (
+            {(me?.role === "admin" ? [...TABS, ADMIN_TAB] : TABS).map(([id, label]) => (
               <button key={id} className={"nav-btn" + (view === id ? " active" : "")} onClick={() => setView(id)}>
                 {label}
               </button>
             ))}
           </div>
           <button className="auth-pill" onClick={() => setView("profile")}>
-            {loggedIn ? `👤 ${db.users[db.currentUser].nickname}님 (보안 로그인)` : "🔒 로그인 / 회원가입"}
+            {me ? `👤 ${me.nickname}님${me.role === "admin" ? " (관리자)" : me.role === "owner" ? " (사장님)" : " (보안 로그인)"}` : "🔒 로그인 / 회원가입"}
           </button>
         </div>
 
@@ -49,6 +50,7 @@ export default function App() {
         {view === "info" && <InfoView />}
         {view === "gym" && <GymAdminView />}
         {view === "profile" && <ProfileView />}
+        {view === "admin" && me?.role === "admin" && <AdminView />}
       </div>
       <div className={"toast" + (toastState.show ? " show" : "")}>{toastState.msg}</div>
     </>
