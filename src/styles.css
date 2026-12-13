@@ -548,7 +548,7 @@ video.hidden { display: none; }
   color: var(--muted);
 }
 
-select, input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"] {
+select, input:not([type]), input[type="text"], input[type="password"], input[type="email"], input[type="date"], input[type="number"] {
   background: var(--surface-2);
   color: var(--text);
   border: 1px solid var(--border);
