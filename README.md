@@ -12,7 +12,7 @@ npm run build      # out/ 정적 파일 생성 (output: "export")
 ```
 
 ## 폴더 구조
-- `src/data/exercises.ts` : 운동 9개 카테고리 87종, 기본 헬스장 기구 데이터
+- `src/data/exercises.ts` : 운동 10개 카테고리, 기본 헬스장 기구 데이터
 - `src/lib/db.ts` : localStorage DB(`homet_platform_db_v2`), SHA-256, 비밀번호 정책, 통계/마크다운 계산
 - `src/lib/player.ts` : 운동 타이머 엔진 (미리보기·휴식·반복 카운트)
 - `src/app/` : Next.js App Router (layout · page · globals.css)

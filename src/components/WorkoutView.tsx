@@ -182,10 +182,19 @@ export default function WorkoutView({ active }: { active?: boolean }) {
                     <span className="gear-badge">
                       {gym ? `🏢 ${st.gymNo} · ${st.difficulty}` : `🏠 ${getRecommendedWeightText(st, b)} · ${st.difficulty}`}
                     </span>
-                    <a className="yt-ext-link" href={st.ytUrl || "https://www.youtube.com"} target="_blank" rel="noopener noreferrer">유튜브 영상 보기 ↗</a>
                   </div>
                   <div className="gif-frame-wrap">
-                    <img src={S.imgSrc} alt={st.title} referrerPolicy="no-referrer" />
+                    {st.embedId ? (
+                      <iframe
+                        title={st.title}
+                        src={`https://www.youtube-nocookie.com/embed/${st.embedId}?rel=0&playsinline=1`}
+                        allow="encrypted-media; picture-in-picture"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        style={{ width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }}
+                      />
+                    ) : (
+                      <img src={S.imgSrc} alt={st.title} referrerPolicy="no-referrer" />
+                    )}
                   </div>
                   <div className="gif-cue-bar">{st.cue || st.effect}</div>
                 </>
