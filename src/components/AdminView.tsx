@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { ROLE_LABEL, supabase } from "../lib/supabase.js";
+import { useApp } from "../AppContext";
+import { ROLE_LABEL, supabase } from "../lib/supabase";
 
 // ---------------------------------------------------------------
 // 관리자 콘솔: 회원 조회, 사장님 지정/회수
 // ---------------------------------------------------------------
+interface Row { id: string; nickname: string; role: string; branch_id?: string | null; created_at?: string }
+
 function Console() {
   const { toast } = useApp();
-  const [rows, setRows] = useState([]);
-  const [branches, setBranches] = useState({});
+  const [rows, setRows] = useState<Row[]>([]);
+  const [branches, setBranches] = useState<Record<string, { name: string }>>({});
   const [q, setQ] = useState("");
-  const [branchName, setBranchName] = useState({});
+  const [branchName, setBranchName] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     const [p, r, b] = await Promise.all([
@@ -26,7 +28,7 @@ function Console() {
 
   useEffect(() => { load(); }, [load]);
 
-  async function assign(u) {
+  async function assign(u: Row) {
     const name = (branchName[u.id] || "").trim();
     if (!name) return toast("지점명을 입력해 주세요.");
     const { error } = await supabase.rpc("admin_assign_owner", { p_user: u.id, p_branch_name: name });
@@ -34,7 +36,7 @@ function Console() {
     toast(`${u.nickname}님을 '${name}' 사장님으로 지정했습니다.`);
     load();
   }
-  async function revoke(u) {
+  async function revoke(u: Row) {
     if (!confirm(`${u.nickname}님의 사장님 권한을 회수할까요?`)) return;
     const { error } = await supabase.rpc("admin_revoke_owner", { p_user: u.id });
     if (error) return toast("회수 실패: " + error.message);

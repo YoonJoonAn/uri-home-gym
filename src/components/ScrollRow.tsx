@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 
 // 가로 스크롤 영역: 마우스 휠(세로 휠 → 가로), 마우스 드래그, 좌우 화살표, 터치 스와이프, 선택 항목 자동 중앙 정렬
-export default function ScrollRow({ className = "", activeKey, children, label }) {
-  const ref = useRef(null);
+export default function ScrollRow({ className = "", activeKey, children, label }: { className?: string; activeKey?: string | number; children?: ReactNode; label?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
   const drag = useRef({ down: false, moved: false, x: 0, left: 0 });
   const [can, setCan] = useState({ l: false, r: false });
 
@@ -19,7 +19,7 @@ export default function ScrollRow({ className = "", activeKey, children, label }
     const ro = new ResizeObserver(check);
     ro.observe(e);
     // 세로 휠을 가로 이동으로 변환 (끝에 닿으면 페이지 스크롤은 그대로 통과)
-    const onWheel = (ev) => {
+    const onWheel = (ev: WheelEvent) => {
       if (Math.abs(ev.deltaY) <= Math.abs(ev.deltaX)) return;
       const max = e.scrollWidth - e.clientWidth;
       if (max <= 0) return;
@@ -35,16 +35,17 @@ export default function ScrollRow({ className = "", activeKey, children, label }
   // 선택된 항목이 보이도록 가운데로 이동
   useEffect(() => {
     const e = ref.current;
-    const a = e && e.querySelector(".active");
-    if (!a) return;
+    const a = e && e.querySelector<HTMLElement>(".active");
+    if (!a || !e) return;
     e.scrollTo({ left: a.offsetLeft - (e.clientWidth - a.offsetWidth) / 2, behavior: "smooth" });
   }, [activeKey]);
 
-  function onPointerDown(ev) {
+  function onPointerDown(ev: RPointerEvent) {
     if (ev.pointerType !== "mouse" || ev.button !== 0) return;
     const e = ref.current;
+    if (!e) return;
     drag.current = { down: true, moved: false, x: ev.clientX, left: e.scrollLeft };
-    const move = (m) => {
+    const move = (m: PointerEvent) => {
       const d = drag.current;
       if (!d.down) return;
       const dx = m.clientX - d.x;
@@ -61,7 +62,7 @@ export default function ScrollRow({ className = "", activeKey, children, label }
     window.addEventListener("pointerup", up);
   }
 
-  const by = (dir) => ref.current.scrollBy({ left: dir * ref.current.clientWidth * 0.7, behavior: "smooth" });
+  const by = (dir: number) => ref.current?.scrollBy({ left: dir * ref.current.clientWidth * 0.7, behavior: "smooth" });
 
   return (
     <div className="scroll-row-wrap">

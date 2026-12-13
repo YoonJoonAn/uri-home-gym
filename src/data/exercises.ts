@@ -1,5 +1,7 @@
 // 운동 데이터 (legacy/app.js 에서 이전)
-export const CATEGORIES = [
+import type { Category, GymMachine } from "../types";
+
+export const CATEGORIES: Category[] = [
       {
         id: "mon_chest",
         dayIndex: 1,
@@ -166,7 +168,7 @@ export const HOME_EQUIP_OPTIONS = [
       "폼롤러", "요가 매트", "저항 밴드", "푸쉬업바", "문틀 철봉"
     ];
 
-export const DEFAULT_GYM_MACHINES = [
+export const DEFAULT_GYM_MACHINES: GymMachine[] = [
       { no: "#01", name: "체스트 프레스 머신" },
       { no: "#02", name: "펙덱 플라이 머신" },
       { no: "#03", name: "인클라인 벤치" },

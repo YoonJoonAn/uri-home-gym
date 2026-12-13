@@ -1,10 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { supabase } from "../lib/supabase.js";
-import { addDaysStr, checkIn, errMsg, fmtTime, kstToday, sendCall, useMyGym } from "../lib/gymOps.js";
+import { useCallback, useEffect, useState, type CSSProperties, type FormEvent } from "react";
+import { useApp } from "../AppContext";
+import { supabase } from "../lib/supabase";
+import { addDaysStr, checkIn, errMsg, fmtTime, kstToday, sendCall, useMyGym } from "../lib/gymOps";
 
-const H = { fontSize: "0.95rem", marginBottom: 8 };
-const MUTED = { fontSize: "0.8rem", color: "var(--muted)" };
+const H: CSSProperties = { fontSize: "0.95rem", marginBottom: 8 };
+const MUTED: CSSProperties = { fontSize: "0.8rem", color: "var(--muted)" };
+
+interface Attend { id: number; user_id: string; kind: "in" | "out"; at: string }
+interface Call { id: number; sender_id: string; message: string; status: "open" | "done"; created_at: string }
+interface MemberRow { user_id: string; nickname: string; expire_date: string; fee_paid: boolean }
 
 // ───────── 일반회원: 내 회원권 · 출석 · 호출 내역 (서버) ─────────
 export function CloudMemberPanel() {
@@ -17,7 +21,7 @@ export function CloudMemberPanel() {
     const { error } = await checkIn();
     toast(error ? errMsg(error) : "오늘 출석 완료!"); g.reload();
   }
-  async function doCall(e) {
+  async function doCall(e: FormEvent) {
     e.preventDefault();
     if (!msg.trim()) return;
     const { error } = await sendCall(msg.trim());
@@ -68,14 +72,14 @@ export function CloudMemberPanel() {
 }
 
 // ───────── 알바 · 사장님: 출퇴근, 호출 처리, 회원·출석 관리 (서버) ─────────
-export function CloudStaffPanel({ isOwner }) {
+export function CloudStaffPanel({ isOwner }: { isOwner: boolean }) {
   const { session, toast } = useApp();
   const uid = session?.user?.id;
-  const [attend, setAttend] = useState([]);
-  const [calls, setCalls] = useState([]);
-  const [members, setMembers] = useState([]);
-  const [todayIn, setTodayIn] = useState([]);
-  const [names, setNames] = useState({});
+  const [attend, setAttend] = useState<Attend[]>([]);
+  const [calls, setCalls] = useState<Call[]>([]);
+  const [members, setMembers] = useState<MemberRow[]>([]);
+  const [todayIn, setTodayIn] = useState<string[]>([]);
+  const [names, setNames] = useState<Record<string, string>>({});
   const [form, setForm] = useState({ nick: "", expire: addDaysStr(kstToday(), 30) });
   const [busy, setBusy] = useState(false);
 
@@ -87,15 +91,15 @@ export function CloudStaffPanel({ isOwner }) {
       supabase.rpc("branch_member_list"),
       supabase.from("member_checkins").select("user_id").eq("day", today)
     ]);
-    setAttend(a.data || []); setCalls(c.data || []);
-    const list = m.data || []; setMembers(list);
-    setTodayIn((t.data || []).map((x) => x.user_id));
-    const map = {}; list.forEach((x) => { map[x.user_id] = x.nickname; });
+    setAttend((a.data as Attend[]) || []); setCalls((c.data as Call[]) || []);
+    const list = (m.data as MemberRow[]) || []; setMembers(list);
+    setTodayIn((t.data || []).map((x: { user_id: string }) => x.user_id));
+    const map: Record<string, string> = {}; list.forEach((x) => { map[x.user_id] = x.nickname; });
     // 사장님은 같은 지점 알바 닉네임도 조회 가능(RLS)
-    const ids = [...new Set([...(a.data || []).map((x) => x.user_id), ...(c.data || []).map((x) => x.sender_id)])].filter((i) => !map[i]);
+    const ids = [...new Set([...((a.data as Attend[]) || []).map((x) => x.user_id), ...((c.data as Call[]) || []).map((x) => x.sender_id)])].filter((i) => !map[i]);
     if (ids.length) {
       const { data: ps } = await supabase.from("profiles").select("id, nickname").in("id", ids);
-      (ps || []).forEach((p) => { map[p.id] = p.nickname; });
+      (ps || []).forEach((p: { id: string; nickname: string }) => { map[p.id] = p.nickname; });
     }
     setNames(map);
   }, [isOwner]);
@@ -106,7 +110,7 @@ export function CloudStaffPanel({ isOwner }) {
     return () => document.removeEventListener("visibilitychange", f);
   }, [load]);
 
-  const run = async (fn, okMsg) => {
+  const run = async (fn: () => PromiseLike<{ error: { message: string } | null }>, okMsg?: string) => {
     setBusy(true);
     const { error } = await fn();
     setBusy(false);
@@ -150,7 +154,7 @@ export function CloudStaffPanel({ isOwner }) {
 
       <div className="panel-card">
         <h3 style={H}>👥 지점 회원 · 이용권 <small className="sub">(오늘 출석 {todayIn.length}명)</small></h3>
-        <form className="form-grid" style={{ marginBottom: 10 }} onSubmit={(e) => {
+        <form className="form-grid" style={{ marginBottom: 10 }} onSubmit={(e: FormEvent) => {
           e.preventDefault();
           run(() => supabase.rpc("branch_add_member", { p_nickname: form.nick.trim(), p_expire: form.expire }), "회원으로 등록했습니다!").then(() => setForm((f) => ({ ...f, nick: "" })));
         }}>

@@ -24,8 +24,8 @@
 
 ## 4. 앱에 연결 (GitHub)
 저장소 **Settings → Secrets and variables → Actions → Variables** 에 추가:
-- `VITE_SUPABASE_URL` = Project URL
-- `VITE_SUPABASE_ANON_KEY` = anon public key
+- `VITE_SUPABASE_URL` = Project URL  (Next.js 빌드가 이 이름을 그대로 읽습니다. `NEXT_PUBLIC_SUPABASE_URL` 도 가능)
+- `VITE_SUPABASE_ANON_KEY` = anon public key  (`NEXT_PUBLIC_SUPABASE_ANON_KEY` 도 가능)
 
 그 후 `main` 에 push(또는 Actions 에서 *Run workflow*) 하면 연결된 상태로 배포됩니다.
 로컬 개발은 `.env.example` 을 `.env.local` 로 복사해 값을 넣습니다.

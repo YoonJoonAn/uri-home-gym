@@ -1,6 +1,7 @@
-import { CATEGORIES } from "../data/exercises.js";
-import { ensureAudio, playTone } from "./audio.js";
-import { getRecommendedWeightText, pickRandom5ByDifficulty, pickRandom5ForCategory, shuffleArray } from "./db.js";
+import { CATEGORIES } from "../data/exercises";
+import type { DB, ExerciseItem } from "../types";
+import { ensureAudio, playTone } from "./audio";
+import { getRecommendedWeightText, pickRandom5ByDifficulty, pickRandom5ForCategory, shuffleArray } from "./db";
 
 export const TODAY_DAY = new Date().getDay();
 
@@ -9,17 +10,52 @@ export function getDefaultCategoryId() {
   return match ? match.id : "stretch";
 }
 
-const isPlaying = (m) => m === "full" || m === "single";
-export const isActiveMode = (m) => m === "full" || m === "single" || m === "rest" || m === "prep";
+export type PlayerMode = "idle" | "prep" | "full" | "single" | "rest" | "done";
+
+export interface PlayerState {
+  todayCatId: string;
+  activeCatId: string;
+  items: ExerciseItem[];
+  mode: PlayerMode;
+  isFullRoutine: boolean;
+  isAllMode: boolean;
+  activeDiffFilter: string | null;
+  idx: number;
+  rep: number;
+  midCounted: boolean;
+  paused: boolean;
+  soundEnabled: boolean;
+  speed: number;
+  restDuration: number;
+  restRemaining: number;
+  completedIds: Set<string>;
+  stageType: "video" | "gif" | null;
+  imgSrc: string;
+  restHeader: string;
+  skipLabel: string;
+  nextPreview: string;
+  thumb: string | null;
+  done: { title: string; subtitle: string; showNext: boolean };
+}
+
+export interface PlayerDeps {
+  db: DB;
+  video: HTMLVideoElement | null;
+  onRoutineDone: (items: ExerciseItem[]) => void;
+  onSingleDone: (item: ExerciseItem) => void;
+}
+
+const isPlaying = (m: string) => m === "full" || m === "single";
+export const isActiveMode = (m: string) => m === "full" || m === "single" || m === "rest" || m === "prep";
 
 /**
  * 운동 플레이어 엔진 (타이머 · 반복 카운트 · 휴식/미리보기).
  * 상태(S)는 엔진 안에서 직접 바꾸고, 값이 바뀔 때마다 notify() 로 React 에 다시 그리도록 알립니다.
  * getDeps() => { db, video(HTMLVideoElement|null), onRoutineDone(items), onSingleDone(item) }
  */
-export function createPlayer(getDeps, notify) {
+export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
   const todayCatId = getDefaultCategoryId();
-  const S = {
+  const S: PlayerState = {
     todayCatId,
     activeCatId: todayCatId,
     items: [],
@@ -45,17 +81,17 @@ export function createPlayer(getDeps, notify) {
     done: { title: "루틴 완료!", subtitle: "마지막 마무리 스트레칭을 꼭 진행해 주세요!", showNext: false }
   };
 
-  let restTimerId = null;
-  let rafId = null;
+  let restTimerId: ReturnType<typeof setInterval> | null = null;
+  let rafId: number | null = null;
   let frameIdx = 0;
 
-  const tone = (...a) => { if (S.soundEnabled) playTone(...a); };
-  const chime = (freqs) => freqs.forEach((f, i) => setTimeout(() => tone(f, 0.16, "triangle", 0.14), i * 110));
+  const tone = (...a: Parameters<typeof playTone>) => { if (S.soundEnabled) playTone(...a); };
+  const chime = (freqs: number[]) => freqs.forEach((f, i) => setTimeout(() => tone(f, 0.16, "triangle", 0.14), i * 110));
   const bump = () => notify();
   const video = () => getDeps().video;
   const activeCat = () => CATEGORIES.find((c) => c.id === S.activeCatId) || CATEGORIES[0];
 
-  function equipLabel(st) {
+  function equipLabel(st: ExerciseItem) {
     const { db } = getDeps();
     return db.envMode === "gym" ? st.gymNo || "#04 프리웨이트 존" : getRecommendedWeightText(st, db.body);
   }
@@ -65,11 +101,11 @@ export function createPlayer(getDeps, notify) {
     if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
   }
 
-  function thumbOf(st) {
+  function thumbOf(st: ExerciseItem) {
     return st.frames && st.frames.length > 0 ? st.frames[0] : st.gifUrl || null;
   }
 
-  function selectCategory(catId) {
+  function selectCategory(catId: string) {
     clearTimers();
     video()?.pause();
     S.activeCatId = catId;
@@ -83,12 +119,12 @@ export function createPlayer(getDeps, notify) {
     bump();
   }
 
-  function runRepTimerLoop(st) {
+  function runRepTimerLoop(st: ExerciseItem) {
     const stepMs = (st.repMs || 2000) / S.speed;
     let startTs = performance.now();
     let elapsedPaused = 0;
 
-    function tick(now) {
+    function tick(now: number) {
       if (!isPlaying(S.mode)) return;
       if (S.paused) {
         startTs = now - elapsedPaused;
@@ -122,7 +158,7 @@ export function createPlayer(getDeps, notify) {
     rafId = requestAnimationFrame(tick);
   }
 
-  function startStage(index, isFull) {
+  function startStage(index: number, isFull: boolean) {
     clearTimers();
     S.idx = index;
     S.isFullRoutine = isFull;
@@ -138,7 +174,7 @@ export function createPlayer(getDeps, notify) {
       S.stageType = "video";
       bump();
       if (v) {
-        v.src = st.src;
+        v.src = st.src || "";
         v.playbackRate = S.speed;
         v.currentTime = 0;
         v.play().catch(() => {});
@@ -147,13 +183,13 @@ export function createPlayer(getDeps, notify) {
       v?.pause();
       S.stageType = "gif";
       frameIdx = 0;
-      S.imgSrc = st.frames && st.frames.length > 0 ? st.frames[0] : st.gifUrl;
+      S.imgSrc = st.frames && st.frames.length > 0 ? st.frames[0] : st.gifUrl || "";
       bump();
       runRepTimerLoop(st);
     }
   }
 
-  function countdown(onZero) {
+  function countdown(onZero: () => void) {
     restTimerId = setInterval(() => {
       if (S.paused) return;
       S.restRemaining -= 1;
@@ -184,7 +220,7 @@ export function createPlayer(getDeps, notify) {
     countdown(() => startStage(0, true));
   }
 
-  function startRestBeforeNext(nextIndex) {
+  function startRestBeforeNext(nextIndex: number) {
     clearTimers();
     video()?.pause();
     S.mode = "rest";
@@ -235,7 +271,7 @@ export function createPlayer(getDeps, notify) {
     equipLabel,
     activeCat,
     selectCategory,
-    startFromList(i) { ensureAudio(); startStage(i, false); },
+    startFromList(i: number) { ensureAudio(); startStage(i, false); },
     startFull() { ensureAudio(); S.isAllMode = false; startPrepThenRoutine(); },
     startAll10() {
       ensureAudio();
@@ -253,7 +289,7 @@ export function createPlayer(getDeps, notify) {
       S.mode = "idle";
       bump();
     },
-    startDifficulty(diff) {
+    startDifficulty(diff: string) {
       ensureAudio();
       S.activeDiffFilter = diff;
       S.isAllMode = false;
@@ -298,13 +334,13 @@ export function createPlayer(getDeps, notify) {
       if (S.soundEnabled) tone(523.25, 0.08, "sine", 0.1);
       bump();
     },
-    setSpeed(v) {
-      S.speed = parseFloat(v) || 1;
+    setSpeed(v: string | number) {
+      S.speed = parseFloat(String(v)) || 1;
       const el = video();
       if (el) el.playbackRate = S.speed;
       bump();
     },
-    setRestDuration(v) { S.restDuration = parseInt(v, 10) || 30; bump(); },
+    setRestDuration(v: string | number) { S.restDuration = parseInt(String(v), 10) || 30; bump(); },
     onVideoTime() {
       const v = video();
       if (!isPlaying(S.mode) || !v) return;

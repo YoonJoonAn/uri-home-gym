@@ -1,26 +1,31 @@
 import { useEffect, useState } from "react";
 
-export const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+export interface InstallPromptEvent extends Event {
+  prompt: () => Promise<void>;
+  userChoice: Promise<{ outcome: string }>;
+}
+
+export const isStandalone = () => window.matchMedia("(display-mode: standalone)").matches || (window.navigator as any).standalone === true;
 export const isIOS = () => /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 export const isMobile = () => /android|iphone|ipad|ipod|mobile/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
 
 // 안드로이드 Chrome 의 설치 이벤트를 잡아 두었다가 버튼으로 실행
 export function useInstall() {
-  const [promptEvt, setPromptEvt] = useState(null);
+  const [promptEvt, setPromptEvt] = useState<InstallPromptEvent | null>(null);
   const [installed, setInstalled] = useState(isStandalone());
   useEffect(() => {
-    const onPrompt = (e) => { e.preventDefault(); setPromptEvt(e); };
+    const onPrompt = (e: Event) => { e.preventDefault(); setPromptEvt(e as InstallPromptEvent); };
     const onInstalled = () => { setInstalled(true); setPromptEvt(null); };
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
     return () => { window.removeEventListener("beforeinstallprompt", onPrompt); window.removeEventListener("appinstalled", onInstalled); };
   }, []);
-  const install = async () => { promptEvt.prompt(); await promptEvt.userChoice; setPromptEvt(null); };
+  const install = async () => { if (!promptEvt) return; promptEvt.prompt(); await promptEvt.userChoice; setPromptEvt(null); };
   return { promptEvt, installed, install };
 }
 
 // 기기별 설치 방법 (버튼 또는 단계 안내)
-export function InstallSteps({ promptEvt, install }) {
+export function InstallSteps({ promptEvt, install }: { promptEvt: InstallPromptEvent | null; install: () => void }) {
   if (promptEvt) {
     return (
       <>
@@ -64,7 +69,7 @@ export function InstallBanner() {
     try { return Number(localStorage.getItem(SNOOZE_KEY) || 0) > Date.now(); } catch (_) { return false; }
   });
   if (installed || hidden || !isMobile()) return null;
-  const snooze = (days) => {
+  const snooze = (days: number) => {
     try { localStorage.setItem(SNOOZE_KEY, String(Date.now() + days * 86400000)); } catch (_) {}
     setHidden(true);
   };

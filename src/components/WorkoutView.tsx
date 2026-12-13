@@ -1,41 +1,43 @@
 import { useEffect, useReducer, useRef, useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { CATEGORIES, DAY_NAMES } from "../data/exercises.js";
-import { createPlayer, isActiveMode, TODAY_DAY } from "../lib/player.js";
-import ScrollRow from "./ScrollRow.jsx";
-import GymBar from "./GymBar.jsx";
-import { getRecommendedWeightText, localDateStr, makeLog } from "../lib/db.js";
+import { useApp } from "../AppContext";
+import { CATEGORIES, DAY_NAMES } from "../data/exercises";
+import { createPlayer, isActiveMode, TODAY_DAY, type PlayerDeps } from "../lib/player";
+import type { ExerciseItem } from "../types";
+import ScrollRow from "./ScrollRow";
+import GymBar from "./GymBar";
+import { getRecommendedWeightText, localDateStr, makeLog } from "../lib/db";
 
 function usePlayer() {
   const { db, update, obsidian } = useApp();
-  const videoRef = useRef(null);
-  const depsRef = useRef({});
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const depsRef = useRef<PlayerDeps>({} as PlayerDeps);
   const [, force] = useReducer((x) => x + 1, 0);
 
   // 엔진이 항상 최신 db / 콜백을 보도록 매 렌더마다 갱신
   depsRef.current = {
     db,
     video: videoRef.current,
-    onRoutineDone(items) {
+    onRoutineDone(items: ExerciseItem[]) {
       const next = update((d) => { items.forEach((it) => d.logs.push(makeLog(it, d.body.weight))); });
       if (obsidian.connected() && obsidian.autoSave) obsidian.writeToday(next, true);
     },
-    onSingleDone(item) {
+    onSingleDone(item: ExerciseItem) {
       const next = update((d) => { d.logs.push(makeLog(item, d.body.weight)); });
       if (obsidian.connected() && obsidian.autoSave) obsidian.writeToday(next, true);
     }
   };
 
-  const ref = useRef(null);
+  const ref = useRef<ReturnType<typeof createPlayer> | null>(null);
   if (!ref.current) ref.current = createPlayer(() => ({ ...depsRef.current, video: videoRef.current }), force);
-  useEffect(() => () => ref.current.dispose(), []);
-  return { P: ref.current, videoRef };
+  const P = ref.current;
+  useEffect(() => () => P.dispose(), [P]);
+  return { P, videoRef };
 }
 
 // 랜덤 연습 메뉴: 흩어져 있던 랜덤 버튼들을 하나로 묶음
-function RandomMenu({ P }) {
+function RandomMenu({ P }: { P: ReturnType<typeof createPlayer> }) {
   const [open, setOpen] = useState(false);
-  const run = (fn) => { setOpen(false); fn(); };
+  const run = (fn: () => void) => { setOpen(false); fn(); };
   return (
     <div className="menu-wrap">
       <button type="button" className="btn-secondary menu-trigger" aria-expanded={open} onClick={() => setOpen((o) => !o)}>🎲 랜덤 연습 <span className="caret">▾</span></button>
@@ -55,7 +57,7 @@ function RandomMenu({ P }) {
   );
 }
 
-export default function WorkoutView({ active }) {
+export default function WorkoutView({ active }: { active?: boolean }) {
   const { db, update, toast, obsidian, me: account, cloud } = useApp();
   const cloudMember = cloud && !!account; // 클라우드 로그인 시 이용권·출석·호출은 서버 데이터
   const { P, videoRef } = usePlayer();
@@ -101,7 +103,7 @@ export default function WorkoutView({ active }) {
   }
 
   const doneInList = S.items.filter((it) => S.completedIds.has(it.id)).length;
-  const unit = (x) => x.unit || "회";
+  const unit = (x: ExerciseItem) => x.unit || "회";
 
   function sendCall() {
     const msg = callMsg.trim();

@@ -1,4 +1,5 @@
-import { DEFAULT_GYM_MACHINES } from "../data/exercises.js";
+import { DEFAULT_GYM_MACHINES } from "../data/exercises";
+import type { Body, Category, DB, ExerciseItem, GymAdmin, PersonalData, WorkoutLog } from "../types";
 
 // 기존 바닐라 버전과 동일한 키를 써서 이미 저장된 데이터가 그대로 이어집니다.
 export const DB_KEY = "homet_platform_db_v2";
@@ -10,13 +11,13 @@ export function localDateStr(d = new Date()) {
   return `${y}-${m}-${day}`;
 }
 
-export function addDays(dateStr, days) {
+export function addDays(dateStr: string, days: number) {
   const d = new Date(dateStr);
   d.setDate(d.getDate() + days);
   return d.toISOString().slice(0, 10);
 }
 
-function defaultGymAdmin(db) {
+function defaultGymAdmin(db: { gymName?: string; currentUser?: string | null }): GymAdmin {
   return {
     role: "member",
     branchName: db.gymName || "우리동네 헬스장",
@@ -32,7 +33,7 @@ function defaultGymAdmin(db) {
 }
 
 // 계정별로 서버에 저장·동기화되는 "개인 데이터"의 기본값
-export function personalDefaults() {
+export function personalDefaults(): PersonalData {
   return {
     envMode: "home", // "home" | "gym"
     body: { gender: "M", height: 175, weight: 72, muscle: 32, level: 1 },
@@ -47,8 +48,8 @@ export function newId() {
   return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
 }
 
-export function loadDB() {
-  const defaults = {
+export function loadDB(): DB {
+  const defaults: any = {
     users: {},
     currentUser: null,
     ...personalDefaults(),
@@ -57,7 +58,7 @@ export function loadDB() {
     qnas: [],
     sync: null // 클라우드 동기화 상태 { uid, logs:[cid], memos:[cid], settingsAt }
   };
-  let db = defaults;
+  let db: any = defaults;
   try {
     const raw = localStorage.getItem(DB_KEY);
     if (raw) db = { ...defaults, ...JSON.parse(raw) };
@@ -68,13 +69,13 @@ export function loadDB() {
   return db;
 }
 
-export function saveDB(db) {
+export function saveDB(db: DB) {
   try {
     localStorage.setItem(DB_KEY, JSON.stringify(db));
   } catch (_) {}
 }
 
-export async function sha256(text) {
+export async function sha256(text: string) {
   if (window.crypto && window.crypto.subtle) {
     const buf = new TextEncoder().encode(text);
     const hash = await crypto.subtle.digest("SHA-256", buf);
@@ -84,14 +85,14 @@ export async function sha256(text) {
   return btoa(unescape(encodeURIComponent(text)));
 }
 
-export function maskEmail(email) {
+export function maskEmail(email?: string) {
   const [id, dom] = (email || "").split("@");
   if (!dom) return "***";
   return id.slice(0, 2) + "***@" + dom;
 }
 
 // KISA / NIST 비밀번호 정책 (8자 이상, 영문+숫자+특수문자, 닉네임·연속문자 제외)
-export function checkPasswordRules(pass, nickname = "") {
+export function checkPasswordRules(pass: string, nickname = "") {
   const lenOk = pass.length >= 8;
   const alphaOk = /[A-Za-z]/.test(pass);
   const numOk = /[0-9]/.test(pass);
@@ -104,7 +105,7 @@ export function checkPasswordRules(pass, nickname = "") {
 }
 
 // 인바디 기반 적정 무게
-export function getRecommendedWeightText(st, body) {
+export function getRecommendedWeightText(st: ExerciseItem, body: Body) {
   const b = body;
   const baseFactor = (b.muscle / 32) * (b.gender === "M" ? 1 : 0.65) * Number(b.level || 1);
   if (st.gear.includes("맨몸") || st.gear.includes("폼롤러") || st.gear === "매트") return st.gear;
@@ -120,7 +121,7 @@ export function getRecommendedWeightText(st, body) {
   return `추천 ${snapped}kg`;
 }
 
-export function shuffleArray(arr) {
+export function shuffleArray<T>(arr: T[]): T[] {
   const copy = [...arr];
   for (let i = copy.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
@@ -129,12 +130,12 @@ export function shuffleArray(arr) {
   return copy;
 }
 
-export function pickRandom5ForCategory(cat) {
+export function pickRandom5ForCategory(cat: Category) {
   if (cat.id === "stretch") return [...cat.items];
   return shuffleArray(cat.items).slice(0, 5);
 }
 
-export function pickRandom5ByDifficulty(cat, diff) {
+export function pickRandom5ByDifficulty(cat: Category, diff: string) {
   const catMatches = cat.items.filter((it) => it.difficulty === diff);
   if (catMatches.length >= 5) return shuffleArray(catMatches).slice(0, 5);
   const usedIds = new Set(catMatches.map((x) => x.id));
@@ -143,7 +144,7 @@ export function pickRandom5ByDifficulty(cat, diff) {
 }
 
 // 운동 1건 완료 → 로그 (칼로리 / 가상 근성장량)
-export function makeLog(st, weightKg) {
+export function makeLog(st: ExerciseItem, weightKg?: number): WorkoutLog {
   const mins = ((st.repMs || 2000) * st.reps) / 60000;
   const met = st.difficulty === "어려움" ? 6.0 : st.difficulty === "보통" ? 4.5 : 3.2;
   const kcal = Math.max(4, Math.round(met * (weightKg || 70) * (mins / 60) * 1.8));
@@ -151,7 +152,7 @@ export function makeLog(st, weightKg) {
   return { date: localDateStr(), title: st.title, reps: st.reps, kcal, muscleGainG };
 }
 
-export function buildTodayMarkdown(db) {
+export function buildTodayMarkdown(db: DB) {
   const todayStr = localDateStr();
   const todayLogs = db.logs.filter((l) => l.date === todayStr);
   const totalKcal = todayLogs.reduce((a, b) => a + b.kcal, 0);

@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { checkPasswordRules, localDateStr, maskEmail, sha256 } from "../lib/db.js";
-import { ROLE_LABEL } from "../lib/supabase.js";
+import { useState, type FormEvent } from "react";
+import { useApp } from "../AppContext";
+import { checkPasswordRules, localDateStr, maskEmail, sha256 } from "../lib/db";
+import { ROLE_LABEL } from "../lib/supabase";
 
 export default function ProfileView() {
   const { db, update, toast, setGateOpen, me, cloud, auth, syncState, syncNow } = useApp();
@@ -9,7 +9,7 @@ export default function ProfileView() {
   const [qna, setQna] = useState("");
   const u = me;
 
-  async function changePass(e) {
+  async function changePass(e: FormEvent) {
     e.preventDefault();
     if (!u) return toast("로그인 후 암호를 변경할 수 있습니다.");
     if (!checkPasswordRules(newPass, u.nickname).valid) {
@@ -22,7 +22,7 @@ export default function ProfileView() {
       return toast("암호가 안전하게 변경되었습니다!");
     }
     const hash = await sha256(db.currentUser + ":" + newPass);
-    update((d) => { d.users[d.currentUser].passHash = hash; d.users[d.currentUser].passUpdatedAt = localDateStr(); });
+    update((d) => { const u = d.users[d.currentUser as string]; u.passHash = hash; u.passUpdatedAt = localDateStr(); });
     setNewPass("");
     toast("암호가 안전하게 변경되었습니다!");
   }
@@ -37,12 +37,12 @@ export default function ProfileView() {
   function deleteAccount() {
     if (cloud) return toast("계정 삭제는 관리자에게 문의해 주세요. (Q&A 건의함)");
     if (!db.currentUser) return;
-    update((d) => { delete d.users[d.currentUser]; d.currentUser = null; });
+    update((d) => { delete d.users[d.currentUser as string]; d.currentUser = null; });
     setGateOpen(true);
     toast("회원 탈퇴가 처리되었습니다.");
   }
 
-  function submitQna(e) {
+  function submitQna(e: FormEvent) {
     e.preventDefault();
     const text = qna.trim();
     if (!text) return;

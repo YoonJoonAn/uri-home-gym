@@ -1,25 +1,76 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { buildTodayMarkdown, loadDB, localDateStr, personalDefaults, saveDB } from "./lib/db.js";
-import { personalSnapshot, runSync, settingsKey, stampIds } from "./lib/cloudSync.js";
-import { supabase, cloudEnabled } from "./lib/supabase.js";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import type { Session } from "@supabase/supabase-js";
+import type { DB, Gender, Role } from "./types";
+import { buildTodayMarkdown, loadDB, localDateStr, personalDefaults, saveDB } from "./lib/db";
+import { personalSnapshot, runSync, settingsKey, stampIds } from "./lib/cloudSync";
+import { supabase, cloudEnabled } from "./lib/supabase";
 
-const Ctx = createContext(null);
+export interface Me {
+  nickname: string;
+  gender: Gender;
+  email?: string;
+  role: Role;
+  branchId?: string | null;
+  passUpdatedAt?: string;
+  cloud: boolean;
+}
+export interface SyncStatus { status: "idle" | "syncing" | "ok" | "error" | "offline"; at: number | null; error: string | null }
+export interface Notes { type: "text" | "list"; text?: string | null; folder?: string; count?: number; files?: { name: string; size: number }[] }
+export interface ObsidianApi {
+  name: string | null;
+  connected: () => boolean;
+  autoSave: boolean;
+  setAutoSave: (v: boolean) => void;
+  notes: Notes;
+  connect: () => Promise<void>;
+  readNotes: () => Promise<void>;
+  writeToday: (db: DB, silent?: boolean) => Promise<void>;
+}
+export interface AuthApi {
+  signIn: (email: string, password: string) => Promise<{ error: { message: string } | null; data?: any }>;
+  signUp: (a: { email: string; password: string; nickname: string; gender: string; birth: string }) => Promise<{ error: { message: string } | null; data?: any }>;
+  signOut: () => Promise<{ error: null }>;
+  updatePassword: (password: string) => Promise<{ error: { message: string } | null }>;
+  nicknameAvailable: (nickname: string) => Promise<boolean>;
+}
+export interface AppCtx {
+  db: DB;
+  dbRef: { current: DB };
+  update: (fn: (d: DB) => void) => DB;
+  toast: (msg: string) => void;
+  toastState: { msg: string; show: boolean };
+  gateOpen: boolean;
+  setGateOpen: (v: boolean) => void;
+  obsidian: ObsidianApi;
+  cloud: boolean;
+  me: Me | null;
+  auth: AuthApi;
+  session: Session | null;
+  refreshProfile: () => void;
+  aal: string | null;
+  refreshAal: () => Promise<void>;
+  syncState: SyncStatus;
+  syncNow: () => Promise<void>;
+  mfaPending: boolean;
+}
+
+const Ctx = createContext<AppCtx>(null as unknown as AppCtx);
 export const useApp = () => useContext(Ctx);
 
-export function AppProvider({ children }) {
+export function AppProvider({ children }: { children: ReactNode }) {
   const [db, setDb] = useState(loadDB);
   const dbRef = useRef(db);
 
   // ---- 클라우드 동기화 상태 ----
   const SNAP = "homet_cloud_";
-  const uidRef = useRef(null);
+  const uidRef = useRef<string | null>(null);
   const syncing = useRef(false);
   const again = useRef(false);
-  const syncTimer = useRef(null);
-  const [syncState, setSyncState] = useState({ status: "idle", at: null, error: null });
+  const syncTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [syncState, setSyncState] = useState<SyncStatus>({ status: "idle", at: null, error: null });
 
   // 저장 + 화면 갱신. 로그인 중이면 이 계정의 개인 데이터 사본도 기기에 보관(오프라인 대비)
-  const commit = useCallback((next) => {
+  const commit = useCallback((next: DB) => {
     dbRef.current = next;
     setDb(next);
     saveDB(next);
@@ -29,7 +80,7 @@ export function AppProvider({ children }) {
     }
   }, []);
 
-  const syncNowRef = useRef(null);
+  const syncNowRef = useRef<(() => Promise<void>) | null>(null);
   const scheduleSync = useCallback((ms = 1500) => {
     if (!uidRef.current) return;
     clearTimeout(syncTimer.current);
@@ -37,14 +88,14 @@ export function AppProvider({ children }) {
   }, []);
 
   // db 를 수정하고 즉시 저장. 수정된 새 db 를 반환합니다.
-  const update = useCallback((fn) => {
+  const update = useCallback((fn: (d: DB) => void) => {
     const prev = dbRef.current;
     const next = structuredClone(prev);
     fn(next);
     const cloudOn = !!uidRef.current && next.sync?.uid === uidRef.current;
     if (cloudOn) {
       stampIds(next);
-      if (settingsKey(prev) !== settingsKey(next)) next.sync.settingsAt = Date.now();
+      if (settingsKey(prev) !== settingsKey(next)) next.sync!.settingsAt = Date.now();
     }
     commit(next);
     if (cloudOn) scheduleSync();
@@ -62,11 +113,11 @@ export function AppProvider({ children }) {
       await runSync({
         uid: u,
         getDb: () => dbRef.current,
-        mutate: (fn) => { const n = structuredClone(dbRef.current); stampIds(n); fn(n); commit(n); }
+        mutate: (fn: (d: DB) => void) => { const n = structuredClone(dbRef.current); stampIds(n); fn(n); commit(n); }
       });
       setSyncState({ status: "ok", at: Date.now(), error: null });
     } catch (e) {
-      setSyncState((s) => ({ status: "error", at: s.at, error: (e && e.message) || String(e) }));
+      setSyncState((s) => ({ status: "error", at: s.at, error: (e as Error)?.message || String(e) }));
     } finally {
       syncing.current = false;
       if (again.current) { again.current = false; scheduleSync(300); }
@@ -76,8 +127,8 @@ export function AppProvider({ children }) {
 
   // ---- Toast ----
   const [toastState, setToastState] = useState({ msg: "저장되었습니다!", show: false });
-  const toastTimer = useRef(null);
-  const toast = useCallback((msg) => {
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const toast = useCallback((msg: string) => {
     setToastState({ msg, show: true });
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToastState((t) => ({ ...t, show: false })), 2200);
@@ -87,11 +138,11 @@ export function AppProvider({ children }) {
   const [gateOpen, setGateOpen] = useState(() => cloudEnabled || !(db.currentUser && db.users[db.currentUser]));
 
   // ---- 클라우드(Supabase) 인증: 설정이 있을 때만 사용. 없으면 기존 로컬 모드 ----
-  const [session, setSession] = useState(null);
-  const [profile, setProfile] = useState(null); // { nickname, gender, role, branchId }
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<{ nickname: string; gender: Gender; role: Role; branchId: string | null } | null>(null); // { nickname, gender, role, branchId }
   const [authReady, setAuthReady] = useState(!cloudEnabled);
   const [profileTick, setProfileTick] = useState(0);
-  const [aal, setAal] = useState(null); // "aal1" | "aal2"
+  const [aal, setAal] = useState<string | null>(null); // "aal1" | "aal2"
 
   useEffect(() => {
     if (!supabase) return;
@@ -124,12 +175,12 @@ export function AppProvider({ children }) {
 
   // 화면에서 쓰는 "현재 사용자" (클라우드/로컬 공통 형태)
   const localUser = db.currentUser && db.users[db.currentUser];
-  const me = cloudEnabled
+  const me: Me | null = cloudEnabled
     ? (session && profile ? { nickname: profile.nickname, gender: profile.gender, email: session.user.email, role: profile.role, branchId: profile.branchId, cloud: true } : null)
-    : (localUser ? { nickname: localUser.nickname, gender: localUser.gender, email: localUser.email, passUpdatedAt: localUser.passUpdatedAt, role: "member", cloud: false } : null);
+    : (localUser ? { nickname: localUser.nickname, gender: localUser.gender, email: localUser.email, passUpdatedAt: localUser.passUpdatedAt, role: "member" as Role, cloud: false } : null);
 
-  const auth = {
-    signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
+  const auth: AuthApi = {
+    signIn: (email: string, password: string) => supabase.auth.signInWithPassword({ email, password }),
     signUp: ({ email, password, nickname, gender, birth }) =>
       supabase.auth.signUp({
         email, password,
@@ -143,8 +194,8 @@ export function AppProvider({ children }) {
       try { await supabase.auth.signOut({ scope: "local" }); } catch (_) {}
       return { error: null };
     },
-    updatePassword: (password) => supabase.auth.updateUser({ password }),
-    nicknameAvailable: async (nickname) => {
+    updatePassword: (password: string) => supabase.auth.updateUser({ password }),
+    nicknameAvailable: async (nickname: string) => {
       const { data, error } = await supabase.rpc("nickname_available", { p_nickname: nickname });
       return error ? true : data; // 조회 실패 시 서버 unique 제약이 최종 방어
     }
@@ -159,7 +210,7 @@ export function AppProvider({ children }) {
   const refreshProfile = useCallback(() => setProfileTick((n) => n + 1), []);
 
   // ---- 로그인 시: 이 계정의 개인 데이터로 전환 후 서버와 동기화 ----
-  const initFor = useRef(null);
+  const initFor = useRef<string | null>(null);
   useEffect(() => {
     if (!supabase || !uid) return;
     uidRef.current = uid;
@@ -213,10 +264,10 @@ export function AppProvider({ children }) {
   }, [scheduleSync]);
 
   // ---- Obsidian (File System Access API, localhost 전용) ----
-  const dirHandle = useRef(null);
-  const [obsName, setObsName] = useState(null);
+  const dirHandle = useRef<any>(null);
+  const [obsName, setObsName] = useState<string | null>(null);
   const [autoSave, setAutoSave] = useState(true);
-  const [notes, setNotes] = useState({ type: "text", text: null });
+  const [notes, setNotes] = useState<Notes>({ type: "text", text: null });
 
   const readNotes = useCallback(async () => {
     const h = dirHandle.current;
@@ -225,7 +276,7 @@ export function AppProvider({ children }) {
       return;
     }
     try {
-      const files = [];
+      const files: { name: string; size: number }[] = [];
       for await (const entry of h.values()) {
         if (entry.kind === "file" && entry.name.endsWith(".md")) {
           const file = await entry.getFile();
@@ -239,11 +290,11 @@ export function AppProvider({ children }) {
         setNotes({ type: "list", folder: h.name, count: files.length, files: files.slice(0, 8) });
       }
     } catch (err) {
-      setNotes({ type: "text", text: "폴더 읽기 중 오류가 발생했습니다: " + err.message });
+      setNotes({ type: "text", text: "폴더 읽기 중 오류가 발생했습니다: " + (err as Error).message });
     }
   }, []);
 
-  const writeToday = useCallback(async (dbSnapshot, silent = false) => {
+  const writeToday = useCallback(async (dbSnapshot: DB, silent = false) => {
     const h = dirHandle.current;
     if (!h) {
       if (!silent) toast("먼저 Obsidian 폴더를 연결해 주세요.");
@@ -263,21 +314,21 @@ export function AppProvider({ children }) {
   }, [toast, readNotes]);
 
   const connect = useCallback(async () => {
-    if (!window.showDirectoryPicker) {
+    if (!(window as any).showDirectoryPicker) {
       toast("이 브라우저에서는 폴더 연결이 제한됩니다. PC 크롬/엣지의 localhost 환경에서 시도해 주세요.");
       return;
     }
     try {
-      dirHandle.current = await window.showDirectoryPicker({ mode: "readwrite" });
+      dirHandle.current = await (window as any).showDirectoryPicker({ mode: "readwrite" });
       setObsName(dirHandle.current.name);
       toast(`Obsidian 폴더(${dirHandle.current.name}) 연결 완료!`);
       await readNotes();
     } catch (err) {
-      if (err && err.name !== "AbortError") toast("폴더 연결 실패: PC에서 localhost 로 실행 후 시도해 주세요.");
+      if (err && (err as Error).name !== "AbortError") toast("폴더 연결 실패: PC에서 localhost 로 실행 후 시도해 주세요.");
     }
   }, [toast, readNotes]);
 
-  const obsidian = {
+  const obsidian: ObsidianApi = {
     name: obsName,
     connected: () => !!dirHandle.current,
     autoSave,
@@ -288,7 +339,7 @@ export function AppProvider({ children }) {
     writeToday
   };
 
-  const value = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile, aal, refreshAal, syncState, syncNow,
+  const value: AppCtx = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile, aal, refreshAal, syncState, syncNow,
     // 관리자·사장님·알바는 Google OTP(aal2) 필수
     mfaPending: cloudEnabled && !!me && ["admin", "owner", "staff"].includes(me.role) && aal !== "aal2" };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

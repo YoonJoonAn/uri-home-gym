@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { supabase } from "../lib/supabase.js";
+import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
+import { useApp } from "../AppContext";
+import { supabase } from "../lib/supabase";
 
 // ---------------------------------------------------------------
 // MFA(2단계 인증) — Google OTP(Google Authenticator 등 TOTP 앱)
 // DB 의 admin/사장님/알바 권한은 aal2(MFA 완료) 토큰일 때만 동작합니다.
 // ---------------------------------------------------------------
-export default function MfaGate({ onVerified, role }) {
+export default function MfaGate({ onVerified, role }: { onVerified: () => void; role?: string }) {
   const { toast } = useApp();
   const [stage, setStage] = useState("loading"); // loading | enroll | challenge
-  const [factorId, setFactorId] = useState(null);
-  const [qr, setQr] = useState(null);
+  const [factorId, setFactorId] = useState<string | null>(null);
+  const [qr, setQr] = useState<string | null>(null);
   const [secret, setSecret] = useState("");
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -33,7 +33,7 @@ export default function MfaGate({ onVerified, role }) {
 
   useEffect(() => { init(); }, [init]);
 
-  const submit = useCallback(async (c) => {
+  const submit = useCallback(async (c: string) => {
     if (busy || !factorId || c.length !== 6) return;
     setBusy(true);
     const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: c });
@@ -44,13 +44,13 @@ export default function MfaGate({ onVerified, role }) {
   }, [busy, factorId, onVerified, toast]);
 
   // 숫자만 허용하고, 6자리가 채워지는 즉시 자동으로 확인합니다.
-  function onCodeChange(e) {
+  function onCodeChange(e: ChangeEvent<HTMLInputElement>) {
     const v = e.target.value.replace(/\D/g, "").slice(0, 6);
     setCode(v);
     if (v.length === 6) submit(v);
   }
 
-  function verify(e) { e.preventDefault(); submit(code.trim()); }
+  function verify(e: FormEvent) { e.preventDefault(); submit(code.trim()); }
 
   if (stage === "loading") return <div className="panel-card">MFA 상태를 확인하는 중…</div>;
   return (

@@ -1,28 +1,29 @@
-import { useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { CATEGORIES, HOME_EQUIP_OPTIONS } from "../data/exercises.js";
-import { buildTodayMarkdown, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db.js";
+import { useState, type ChangeEvent, type FormEvent } from "react";
+import type { Gender } from "../types";
+import { useApp } from "../AppContext";
+import { CATEGORIES, HOME_EQUIP_OPTIONS } from "../data/exercises";
+import { buildTodayMarkdown, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db";
 
 function AuthCard() {
   const { db, update, toast, me, cloud, auth, setGateOpen } = useApp();
   const [tab, setTab] = useState("login");
   const [f, setF] = useState({ nick: "", pass: "", email: "", birth: "", gender: "M", lNick: "", lPass: "" });
-  const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
+  const set = (k: string) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
   const u = me;
 
-  async function signup(e) {
+  async function signup(e: FormEvent) {
     e.preventDefault();
     const nickname = f.nick.trim();
     const passHash = await sha256(nickname + ":" + f.pass);
     update((d) => {
       d.users[nickname] = { nickname, passHash, email: f.email.trim(), birth: f.birth, gender: f.gender };
       d.currentUser = nickname;
-      d.body.gender = f.gender;
+      d.body.gender = f.gender as Gender;
     });
     toast("보안 회원가입 및 로그인이 완료되었습니다!");
   }
 
-  async function login(e) {
+  async function login(e: FormEvent) {
     e.preventDefault();
     const nickname = f.lNick.trim();
     const user = db.users[nickname];
@@ -81,8 +82,8 @@ function AuthCard() {
 function BodyCard() {
   const { db, update, toast } = useApp();
   const [f, setF] = useState({ gender: db.body.gender, height: db.body.height, weight: db.body.weight, muscle: db.body.muscle, level: String(db.body.level) });
-  const set = (k) => (e) => setF((s) => ({ ...s, [k]: e.target.value }));
-  function save(e) {
+  const set = (k: string) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
+  function save(e: FormEvent) {
     e.preventDefault();
     update((d) => {
       d.body = {
@@ -128,7 +129,7 @@ function EquipCards() {
   const [equip, setEquip] = useState(db.homeEquip);
   const [gymName, setGymName] = useState(db.gymName || "");
   const [names, setNames] = useState(db.gymMachines.map((m) => m.name));
-  const toggle = (eq) => setEquip((s) => (s.includes(eq) ? s.filter((x) => x !== eq) : [...s, eq]));
+  const toggle = (eq: string) => setEquip((s) => (s.includes(eq) ? s.filter((x) => x !== eq) : [...s, eq]));
 
   return (
     <div className="grid-2" style={{ marginTop: 14 }}>
@@ -217,7 +218,7 @@ function ObsidianCard() {
         {o.notes.type === "list" ? (
           <>
             <strong>📁 {o.notes.folder} ({o.notes.count}개 노트):</strong>
-            {o.notes.files.map((f) => <div key={f.name}>• <code>{f.name}</code> ({f.size}B)</div>)}
+            {(o.notes.files || []).map((f) => <div key={f.name}>• <code>{f.name}</code> ({f.size}B)</div>)}
           </>
         ) : (
           o.notes.text || <>연결된 폴더의 <code>.md</code> 노트 목록이 여기에 표시됩니다.</>

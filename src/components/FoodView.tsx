@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { useApp } from "../AppContext.jsx";
+import { useState, type ReactNode } from "react";
+import { useApp } from "../AppContext";
 
-const Shop = ({ href, cls = "", children }) => (
+const Shop = ({ href, cls = "", children }: { href: string; cls?: string; children?: ReactNode }) => (
   <a className={"shop-link " + cls} href={href} target="_blank" rel="noopener noreferrer">{children}</a>
 );
 

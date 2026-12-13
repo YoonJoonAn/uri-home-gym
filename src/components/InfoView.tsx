@@ -1,4 +1,4 @@
-import InstallCard from "./InstallCard.jsx";
+import InstallCard from "./InstallCard";
 
 export default function InfoView() {
   return (

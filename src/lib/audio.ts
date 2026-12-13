@@ -1,14 +1,14 @@
-let audioCtx = null;
+let audioCtx: AudioContext | null = null;
 
 export function ensureAudio() {
   if (!audioCtx) {
-    const Ctx = window.AudioContext || window.webkitAudioContext;
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
     if (Ctx) audioCtx = new Ctx();
   }
   if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
 }
 
-export function playTone(freq, duration = 0.08, type = "sine", vol = 0.12) {
+export function playTone(freq: number, duration = 0.08, type: OscillatorType = "sine", vol = 0.12) {
   ensureAudio();
   if (!audioCtx) return;
   try {
@@ -25,6 +25,6 @@ export function playTone(freq, duration = 0.08, type = "sine", vol = 0.12) {
   } catch (_) {}
 }
 
-export function playChime(freqs) {
+export function playChime(freqs: number[]) {
   freqs.forEach((f, i) => setTimeout(() => playTone(f, 0.16, "triangle", 0.14), i * 110));
 }

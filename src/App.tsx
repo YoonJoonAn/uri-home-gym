@@ -1,41 +1,44 @@
 import { useState } from "react";
-import { useApp } from "./AppContext.jsx";
-import AuthGate from "./components/AuthGate.jsx";
-import WorkoutView from "./components/WorkoutView.jsx";
-import StatsView from "./components/StatsView.jsx";
-import FoodView from "./components/FoodView.jsx";
-import AccountView from "./components/AccountView.jsx";
-import ProfileView from "./components/ProfileView.jsx";
-import GymAdminView from "./components/GymAdminView.jsx";
-import InfoView from "./components/InfoView.jsx";
-import AdminView from "./components/AdminView.jsx";
-import MfaGate from "./components/MfaGate.jsx";
-import { InstallBanner } from "./components/InstallCard.jsx";
-import { ROLE_LABEL } from "./lib/supabase.js";
-import { readInitialView, useBackNav } from "./lib/backNav.js";
+import { useApp } from "./AppContext";
+import AuthGate from "./components/AuthGate";
+import WorkoutView from "./components/WorkoutView";
+import StatsView from "./components/StatsView";
+import FoodView from "./components/FoodView";
+import AccountView from "./components/AccountView";
+import ProfileView from "./components/ProfileView";
+import GymAdminView from "./components/GymAdminView";
+import InfoView from "./components/InfoView";
+import AdminView from "./components/AdminView";
+import MfaGate from "./components/MfaGate";
+import { InstallBanner } from "./components/InstallCard";
+import { ROLE_LABEL } from "./lib/supabase";
+import { readInitialView, useBackNav } from "./lib/backNav";
 
 // [id, 아이콘, 이름] — 자주 쓰는 5개는 항상 표시하고, 나머지는 "더보기"에 모읍니다.
-const PRIMARY = [
+export type ViewId = "workout" | "stats" | "food" | "account" | "gym" | "info" | "profile" | "admin";
+type Tab = readonly [ViewId, string, string];
+
+const PRIMARY: Tab[] = [
   ["workout", "🏋️", "오늘의 운동"],
   ["stats", "📊", "통계"],
   ["food", "🥗", "식단"],
   ["account", "📋", "내 상태"],
   ["gym", "🏢", "지점·운영"]
 ];
-const MORE = [
+const MORE: Tab[] = [
   ["info", "ℹ️", "사이트 정보"],
   ["profile", "👤", "프로필"]
 ];
-const ADMIN_TAB = ["admin", "🛡️", "관리자"];
+const ADMIN_TAB: Tab = ["admin", "🛡️", "관리자"];
 
 export default function App() {
   const { toastState, gateOpen, me, mfaPending, refreshAal, auth, setGateOpen, aal, toast } = useApp();
-  const [view, setView] = useState(() => readInitialView("workout"));
+  const [view, setView] = useState<ViewId>(() => readInitialView<ViewId>("workout"));
   const [moreOpen, setMoreOpen] = useState(false);
   const navigate = useBackNav({ view, setView, onLeaveHint: () => toast("뒤로가기를 한 번 더 누르면 앱이 종료됩니다."), onNavigate: () => setMoreOpen(false) });
   const moreItems = me?.role === "admin" ? [ADMIN_TAB, ...MORE] : MORE;
   const moreActive = moreItems.some(([id]) => id === view);
-  const go = (id) => { navigate(id); setMoreOpen(false); };
+  const go = (id: ViewId) => { navigate(id); setMoreOpen(false); };
 
   // 관리자·사장님·알바: Google OTP 인증 전에는 앱을 사용할 수 없음
   if (mfaPending) {
@@ -44,7 +47,7 @@ export default function App() {
         <div className="container mfa-center">
           {aal === null ? <div className="panel-card">인증 상태 확인 중…</div> : (
             <div className="mfa-box">
-              <MfaGate role={ROLE_LABEL[me.role]} onVerified={refreshAal} />
+              <MfaGate role={ROLE_LABEL[me!.role]} onVerified={refreshAal} />
               <button className="btn-secondary" style={{ marginTop: 12 }} onClick={async () => { await auth.signOut(); setGateOpen(true); }}>로그아웃</button>
             </div>
           )}

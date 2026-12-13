@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
-import { CloudMemberPanel, CloudStaffPanel } from "./CloudGymOps.jsx";
-import { useApp } from "../AppContext.jsx";
-import { addDays } from "../lib/db.js";
-import { ROLE_LABEL, supabase } from "../lib/supabase.js";
+import { useEffect, useState, type FormEvent } from "react";
+import type { GymAdmin } from "../types";
+import { CloudMemberPanel, CloudStaffPanel } from "./CloudGymOps";
+import { useApp } from "../AppContext";
+import { addDays } from "../lib/db";
+import { ROLE_LABEL, supabase } from "../lib/supabase";
 
-function MemberPanel({ ga }) {
+function MemberPanel({ ga }: { ga: GymAdmin }) {
   const { me } = useApp();
   const mem = ga.members[0];
   return (
@@ -30,9 +31,9 @@ function MemberPanel({ ga }) {
   );
 }
 
-function StaffPanel({ ga }) {
+function StaffPanel({ ga }: { ga: GymAdmin }) {
   const { update, toast } = useApp();
-  const stamp = (kind) => {
+  const stamp = (kind: string) => {
     update((d) => { d.gymAdmin.attendance.unshift(`${kind} (${new Date().toLocaleString("ko-KR")})`); });
     toast(`${kind} 기록 완료!`);
   };
@@ -66,7 +67,7 @@ function StaffPanel({ ga }) {
   );
 }
 
-function OwnerPanel({ ga }) {
+function OwnerPanel({ ga }: { ga: GymAdmin }) {
   const { update, toast } = useApp();
   const [branch, setBranch] = useState({ name: "", notice: "" });
   const [staff, setStaff] = useState({ id: "", shift: "", perm: true });
@@ -142,36 +143,37 @@ function OwnerPanel({ ga }) {
 // 사장님 콘솔: 서버(DB)에 실제로 저장되는 지점 공지 · 알바 등록
 function OwnerConsole() {
   const { toast, me } = useApp();
-  const [branch, setBranch] = useState(null);
+  const [branch, setBranch] = useState<{ id: string; name: string; notice: string } | null>(null);
   const [form, setForm] = useState({ name: "", notice: "" });
-  const [staff, setStaff] = useState([]);
+  const [staff, setStaff] = useState<{ id: string; nickname: string }[]>([]);
   const [nick, setNick] = useState("");
 
   async function load() {
-    const { data: b } = await supabase.from("branches").select("id, name, notice").eq("owner_id", (await supabase.auth.getUser()).data.user.id).maybeSingle();
-    setBranch(b);
+    const { data: b } = await supabase.from("branches").select("id, name, notice").eq("owner_id", (await supabase.auth.getUser()).data.user?.id ?? "").maybeSingle();
+    setBranch(b as typeof branch);
     if (b) setForm({ name: b.name, notice: b.notice });
     const { data: roles } = await supabase.from("user_roles").select("user_id").eq("role", "staff");
-    const ids = (roles || []).map((r) => r.user_id);
+    const ids = (roles || []).map((r: { user_id: string }) => r.user_id);
     if (!ids.length) return setStaff([]);
     const { data: ps } = await supabase.from("profiles").select("id, nickname").in("id", ids);
-    setStaff(ps || []);
+    setStaff((ps as { id: string; nickname: string }[]) || []);
   }
   useEffect(() => { load(); }, []);
 
-  async function saveBranch(e) {
+  async function saveBranch(e: FormEvent) {
     e.preventDefault();
+    if (!branch) return;
     const { error } = await supabase.from("branches").update({ name: form.name.trim(), notice: form.notice.trim() }).eq("id", branch.id);
     if (error) return toast("저장 실패: " + error.message);
     toast("지점 정보가 서버에 저장되었습니다!"); load();
   }
-  async function addStaff(e) {
+  async function addStaff(e: FormEvent) {
     e.preventDefault();
     const { error } = await supabase.rpc("owner_add_staff", { p_nickname: nick });
     if (error) return toast("등록 실패: " + (error.message.includes("not found") ? "해당 닉네임의 회원이 없습니다." : error.message.includes("plain member") ? "일반회원만 알바로 등록할 수 있습니다." : error.message));
     setNick(""); toast("알바로 등록했습니다!"); load();
   }
-  async function removeStaff(u) {
+  async function removeStaff(u: { id: string }) {
     const { error } = await supabase.rpc("owner_remove_staff", { p_user: u.id });
     if (error) return toast("해제 실패: " + error.message);
     toast("알바 권한을 해제했습니다."); load();
@@ -216,7 +218,7 @@ export default function GymAdminView() {
   const serverRole = cloud ? (me?.role || "member") : "owner";
   const allowed = serverRole === "member" ? ["member"] : serverRole === "staff" ? ["member", "staff"] : ["member", "staff", "owner"];
   const role = allowed.includes(ga.role) ? ga.role : "member";
-  const setRole = (r) => allowed.includes(r) && update((d) => { d.gymAdmin.role = r; });
+  const setRole = (r: GymAdmin["role"]) => allowed.includes(r) && update((d) => { d.gymAdmin.role = r; });
   return (
     <div className="view-section active">
       <div className="panel-card" style={{ marginBottom: 14 }}>

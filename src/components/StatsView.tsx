@@ -1,5 +1,6 @@
-import { useApp } from "../AppContext.jsx";
-import { localDateStr } from "../lib/db.js";
+import type { WorkoutLog } from "../types";
+import { useApp } from "../AppContext";
+import { localDateStr } from "../lib/db";
 
 export default function StatsView() {
   const { db, update, toast, cloud } = useApp();
@@ -9,8 +10,8 @@ export default function StatsView() {
   const monthAgo = localDateStr(new Date(now.getTime() - 29 * 86400000));
 
   const t = { cnt: 0, kcal: 0, mus: 0 }, w = { cnt: 0, kcal: 0, mus: 0 }, m = { cnt: 0, kcal: 0, mus: 0 };
-  const todayItems = [];
-  const dayMap = {};
+  const todayItems: WorkoutLog[] = [];
+  const dayMap: Record<string, number> = {};
   db.logs.forEach((l) => {
     if (l.date === todayStr) { t.cnt++; t.kcal += l.kcal; t.mus += l.muscleGainG; todayItems.push(l); }
     if (l.date >= weekAgo) { w.cnt++; w.kcal += l.kcal; w.mus += l.muscleGainG; dayMap[l.date] = (dayMap[l.date] || 0) + l.kcal; }
@@ -27,9 +28,9 @@ export default function StatsView() {
 
   const b = db.body;
   const stdMuscle = b.gender === "M" ? (b.weight * 0.44).toFixed(1) : (b.weight * 0.36).toFixed(1);
-  const diff = (b.muscle - Number(stdMuscle)).toFixed(1);
+  const diff = Number((b.muscle - Number(stdMuscle)).toFixed(1));
 
-  const Box = ({ label, s, id }) => (
+  const Box = ({ label, s, id }: { label: string; s: { cnt: number; kcal: number; mus: number }; id?: string }) => (
     <div className="stat-box">
       <div className="stat-label">{label}</div>
       <div className="stat-val" id={id}>{s.cnt}종 · {s.kcal} kcal</div>

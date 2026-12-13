@@ -1,17 +1,18 @@
-import { useRef, useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { checkPasswordRules, localDateStr, sha256 } from "../lib/db.js";
+import { useRef, useState, type FormEvent } from "react";
+import type { Gender } from "../types";
+import { useApp } from "../AppContext";
+import { checkPasswordRules, localDateStr, sha256 } from "../lib/db";
 
 const DOMAINS = ["naver.com", "gmail.com", "daum.net", "kakao.com"];
 const YEARS = Array.from({ length: new Date().getFullYear() - 1940 + 1 }, (_, i) => new Date().getFullYear() - i);
-const pad = (n) => String(n).padStart(2, "0");
+const pad = (n: number | string) => String(n).padStart(2, "0");
 
-export function BirthPicker({ value, onChange }) {
+export function BirthPicker({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [y, m, d] = value.split("-");
-  const dateRef = useRef(null);
-  const set = (ny, nm, nd) => onChange(`${ny}-${nm}-${nd}`);
+  const dateRef = useRef<HTMLInputElement>(null);
+  const set = (ny: string | number, nm: string | number, nd: string | number) => onChange(`${ny}-${nm}-${nd}`);
   const openCal = () => {
-    try { dateRef.current.showPicker ? dateRef.current.showPicker() : dateRef.current.click(); } catch (_) {}
+    try { const el = dateRef.current; if (el) { if (el.showPicker) el.showPicker(); else el.click(); } } catch (_) {}
   };
   return (
     <>
@@ -40,7 +41,7 @@ export function BirthPicker({ value, onChange }) {
 
 const LAST_DOMAIN_KEY = "homet_last_email_domain";
 
-function parseEmail(value) {
+function parseEmail(value: string) {
   const [id = "", dom = ""] = (value || "").split("@");
   if (!dom) {
     let last = DOMAINS[0];
@@ -51,14 +52,14 @@ function parseEmail(value) {
 }
 
 // 이메일 아이디 + @ + 도메인 선택(직접 입력 가능). onChange 로 완성된 이메일 문자열을 돌려줍니다.
-export function EmailField({ value, onChange, autoComplete = "username" }) {
+export function EmailField({ value, onChange, autoComplete = "username" }: { value: string; onChange: (v: string) => void; autoComplete?: string }) {
   const [st, setSt] = useState(() => parseEmail(value));
-  const emit = (n) => {
+  const emit = (n: any) => {
     const dom = n.sel === "custom" ? n.custom.trim() : n.sel;
     onChange(n.id.trim() && dom ? `${n.id.trim()}@${dom}` : "");
   };
-  const apply = (n) => { setSt(n); emit(n); };
-  const onId = (v) => {
+  const apply = (n: any) => { setSt(n); emit(n); };
+  const onId = (v: string) => {
     if (v.includes("@")) { // 전체 이메일을 붙여넣은 경우 자동 분리
       const [a, ...r] = v.split("@");
       const dom = r.join("@").trim().toLowerCase();
@@ -66,7 +67,7 @@ export function EmailField({ value, onChange, autoComplete = "username" }) {
     }
     apply({ ...st, id: v });
   };
-  const onSel = (s) => {
+  const onSel = (s: string) => {
     if (s !== "custom") { try { localStorage.setItem(LAST_DOMAIN_KEY, s); } catch (_) {} }
     apply({ ...st, sel: s });
   };
@@ -109,7 +110,7 @@ export default function AuthGate() {
     [rules.safeOk, "닉네임·연속문자 제외"]
   ];
 
-  async function onLogin(e) {
+  async function onLogin(e: FormEvent) {
     e.preventDefault();
     if (cloud) {
       if (!loginNick.trim()) return toast("이메일을 입력해 주세요.");
@@ -128,7 +129,7 @@ export default function AuthGate() {
     toast(`${nickname}님 환영합니다!`);
   }
 
-  async function onSignup(e) {
+  async function onSignup(e: FormEvent) {
     e.preventDefault();
     const nickname = nick.trim();
     if (cloud) {
@@ -152,7 +153,7 @@ export default function AuthGate() {
     update((d) => {
       d.users[nickname] = { nickname, passHash, email, birth, gender, passUpdatedAt: localDateStr() };
       d.currentUser = nickname;
-      d.body.gender = gender;
+      d.body.gender = gender as Gender;
     });
     setGateOpen(false);
     toast(`${nickname}님 회원가입 및 로그인 완료!`);
@@ -192,7 +193,7 @@ export default function AuthGate() {
               </div>
               <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: "0.72rem", marginTop: 3 }}>
                 {ruleList.map(([ok, text]) => (
-                  <span key={text} style={{ color: ok ? "#4ade80" : "#94a3b8" }}>{ok ? "● " : "○ "}{text}</span>
+                  <span key={String(text)} style={{ color: ok ? "#4ade80" : "#94a3b8" }}>{ok ? "● " : "○ "}{text}</span>
                 ))}
               </div>
             </div>

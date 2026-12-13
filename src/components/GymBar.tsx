@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { useApp } from "../AppContext.jsx";
-import { checkIn, errMsg, kstToday, sendCall, useMyGym } from "../lib/gymOps.js";
+import { useApp } from "../AppContext";
+import { checkIn, errMsg, kstToday, sendCall, useMyGym } from "../lib/gymOps";
 
 // 운동 화면 하단: 내 이용권 · 오늘 출석 · 직원 호출 (클라우드 로그인 회원용, 서버 저장)
 export default function GymBar() {
