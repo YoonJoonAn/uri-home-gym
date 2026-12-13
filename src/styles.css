@@ -797,3 +797,16 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
   .routine-card, .panel-card { padding: 12px; }
   .form-grid { grid-template-columns: 1fr; }
 }
+
+/* ---- 설치 안내 ---- */
+.install-steps { font-size: 0.84rem; color: #cbd5e1; padding-left: 18px; line-height: 1.75; }
+.install-banner {
+  margin-bottom: 12px; padding: 12px; border-radius: 14px;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(56, 189, 248, 0.12));
+  border: 1px solid rgba(16, 185, 129, 0.4);
+}
+.install-banner-head { display: flex; align-items: center; gap: 10px; }
+.install-banner-icon { font-size: 1.5rem; }
+.install-banner-x { background: transparent; color: var(--muted); font-size: 1rem; padding: 4px 8px; }
+.install-banner-btn { width: 100%; margin-top: 10px; padding: 9px; font-size: 0.86rem; }
+.install-banner-link { background: transparent; color: var(--muted); font-size: 0.76rem; text-decoration: underline; margin-top: 8px; padding: 4px 0; }

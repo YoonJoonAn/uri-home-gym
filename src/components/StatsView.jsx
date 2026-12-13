@@ -2,7 +2,7 @@ import { useApp } from "../AppContext.jsx";
 import { localDateStr } from "../lib/db.js";
 
 export default function StatsView() {
-  const { db, update, toast } = useApp();
+  const { db, update, toast, cloud } = useApp();
   const now = new Date();
   const todayStr = localDateStr(now);
   const weekAgo = localDateStr(new Date(now.getTime() - 6 * 86400000));
@@ -42,7 +42,11 @@ export default function StatsView() {
       <div className="panel-card" style={{ marginBottom: 14 }}>
         <div className="routine-header">
           <h2>📊 나의 운동 통계 (오늘 · 1주일 · 1달 누적)</h2>
-          <button className="btn-secondary" onClick={() => { update((d) => { d.logs = []; }); toast("통계 기록이 초기화되었습니다."); }}>기록 초기화</button>
+          <button className="btn-secondary" onClick={() => {
+            if (cloud && !window.confirm("모든 운동 기록을 삭제합니다. 서버에 저장된 기록도 함께 삭제되며 되돌릴 수 없습니다.\n계속할까요?")) return;
+            update((d) => { d.logs = []; });
+            toast("통계 기록이 초기화되었습니다.");
+          }}>기록 초기화</button>
         </div>
         <div className="grid-3">
           <Box label="오늘 완료한 운동 / 소모 칼로리" s={t} />

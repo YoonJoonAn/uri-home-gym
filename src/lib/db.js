@@ -31,18 +31,31 @@ function defaultGymAdmin(db) {
   };
 }
 
+// 계정별로 서버에 저장·동기화되는 "개인 데이터"의 기본값
+export function personalDefaults() {
+  return {
+    envMode: "home", // "home" | "gym"
+    body: { gender: "M", height: 175, weight: 72, muscle: 32, level: 1 },
+    homeEquip: ["미니덤벨 10kg", "미니덤벨 20kg", "미니덤벨 30kg", "폼롤러", "요가 매트"],
+    logs: [], // { cid, date, title, reps, kcal, muscleGainG }
+    memos: [] // { cid, date, text }
+  };
+}
+
+export function newId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "id-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+}
+
 export function loadDB() {
   const defaults = {
     users: {},
     currentUser: null,
-    envMode: "home", // "home" | "gym"
-    body: { gender: "M", height: 175, weight: 72, muscle: 32, level: 1 },
-    homeEquip: ["미니덤벨 10kg", "미니덤벨 20kg", "미니덤벨 30kg", "폼롤러", "요가 매트"],
+    ...personalDefaults(),
     gymName: "우리동네 헬스장",
     gymMachines: DEFAULT_GYM_MACHINES.map((m) => ({ ...m })),
-    logs: [], // { date, title, reps, kcal, muscleGainG }
     qnas: [],
-    memos: []
+    sync: null // 클라우드 동기화 상태 { uid, logs:[cid], memos:[cid], settingsAt }
   };
   let db = defaults;
   try {

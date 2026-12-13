@@ -10,6 +10,7 @@ import GymAdminView from "./components/GymAdminView.jsx";
 import InfoView from "./components/InfoView.jsx";
 import AdminView from "./components/AdminView.jsx";
 import MfaGate from "./components/MfaGate.jsx";
+import { InstallBanner } from "./components/InstallCard.jsx";
 import { ROLE_LABEL } from "./lib/supabase.js";
 
 // [id, 아이콘, 이름] — 자주 쓰는 5개는 항상 표시하고, 나머지는 "더보기"에 모읍니다.
@@ -83,6 +84,8 @@ export default function App() {
             {me ? `👤 ${me.nickname}님${me.role === "admin" ? " (관리자)" : me.role === "owner" ? " (사장님)" : ""}` : "🔒 로그인 / 회원가입"}
           </button>
         </div>
+
+        <InstallBanner />
 
         {/* 운동 화면은 타이머가 계속 돌도록 항상 마운트해 둡니다 */}
         <WorkoutView active={view === "workout"} />

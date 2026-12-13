@@ -4,7 +4,7 @@ import { checkPasswordRules, localDateStr, maskEmail, sha256 } from "../lib/db.j
 import { ROLE_LABEL } from "../lib/supabase.js";
 
 export default function ProfileView() {
-  const { db, update, toast, setGateOpen, me, cloud, auth } = useApp();
+  const { db, update, toast, setGateOpen, me, cloud, auth, syncState, syncNow } = useApp();
   const [newPass, setNewPass] = useState("");
   const [qna, setQna] = useState("");
   const u = me;
@@ -51,8 +51,28 @@ export default function ProfileView() {
     toast("관리자 Q&A가 등록되었습니다!");
   }
 
+  const syncText = {
+    idle: "대기 중",
+    syncing: "동기화 중…",
+    ok: syncState.at ? `동기화됨 · ${new Date(syncState.at).toTimeString().slice(0, 5)}` : "동기화됨",
+    offline: "오프라인 · 인터넷이 연결되면 자동으로 올라갑니다",
+    error: "동기화 실패 · 잠시 후 다시 시도합니다"
+  }[syncState.status];
+
   return (
     <div className="view-section active">
+      {cloud && u && (
+        <div className="panel-card" style={{ marginBottom: 14 }}>
+          <div className="routine-header" style={{ marginBottom: 6 }}>
+            <h2 style={{ fontSize: "1rem" }}>☁️ 내 운동 기록 서버 저장</h2>
+            <button className="btn-secondary" disabled={syncState.status === "syncing"} onClick={() => syncNow()}>🔄 지금 동기화</button>
+          </div>
+          <p style={{ fontSize: "0.84rem", color: syncState.status === "error" ? "#fca5a5" : "var(--muted)" }}>
+            운동 기록·메모·신체정보·홈트 기구가 내 계정에 저장되어, 다른 기기에서 로그인해도 이어집니다. <strong style={{ color: "#e2e8f0" }}>{syncText}</strong>
+          </p>
+          {syncState.status === "error" && syncState.error && <p style={{ fontSize: "0.74rem", color: "#fca5a5", marginTop: 4 }}>{syncState.error}</p>}
+        </div>
+      )}
       <div className="grid-2">
         <div className="panel-card">
           <h2 style={{ fontSize: "1rem", marginBottom: 8 }}>👤 회원 프로필 &amp; 보안 설정</h2>

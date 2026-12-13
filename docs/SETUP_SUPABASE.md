@@ -12,6 +12,7 @@
 **SQL Editor** 에서 아래 두 파일을 **순서대로** 각각 붙여넣고 **Run** 합니다.
 1. `supabase/migrations/001_init.sql` — 테이블·RLS·권한 함수
 2. `supabase/migrations/002_staff_owner_mfa.sql` — 사장님·알바도 Google OTP 필수
+3. `supabase/migrations/003_user_data.sql` — 운동 기록·메모·내 설정 서버 저장 (본인만 접근, RLS)
 (로컬 Postgres 로 30개 공격 시나리오 테스트를 통과한 스크립트입니다.)
 
 ## 3. Auth 보안 설정 (Authentication → Settings)
