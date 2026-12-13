@@ -3,6 +3,7 @@ import { useApp } from "../AppContext.jsx";
 import { CATEGORIES, DAY_NAMES } from "../data/exercises.js";
 import { createPlayer, isActiveMode, TODAY_DAY } from "../lib/player.js";
 import ScrollRow from "./ScrollRow.jsx";
+import GymBar from "./GymBar.jsx";
 import { getRecommendedWeightText, localDateStr, makeLog } from "../lib/db.js";
 
 function usePlayer() {
@@ -55,7 +56,8 @@ function RandomMenu({ P }) {
 }
 
 export default function WorkoutView({ active }) {
-  const { db, update, toast, obsidian, me: account } = useApp();
+  const { db, update, toast, obsidian, me: account, cloud } = useApp();
+  const cloudMember = cloud && !!account; // 클라우드 로그인 시 이용권·출석·호출은 서버 데이터
   const { P, videoRef } = usePlayer();
   const S = P.S;
   const [memo, setMemo] = useState("");
@@ -305,11 +307,12 @@ export default function WorkoutView({ active }) {
             })}
           </div>
 
-          <div className="tip-box" style={{ marginTop: 10, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          {cloudMember && <GymBar />}
+          {!cloudMember && <div className="tip-box" style={{ marginTop: 10, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
             <span>🎫 이용권: {me.expireDate}까지 ({me.feePaid ? "정상" : "미납"})</span>
             <button className="btn-amber" style={{ padding: "6px 11px", fontSize: "0.76rem" }} onClick={() => setCallOpen((o) => !o)}>🔔 직원 호출 / 메시지</button>
-          </div>
-          {callOpen && (
+          </div>}
+          {!cloudMember && callOpen && (
             <div style={{ marginTop: 8, padding: 10, borderRadius: 10, background: "var(--surface-2)", border: "1px solid var(--border)" }}>
               <div style={{ fontSize: "0.78rem", fontWeight: 700, marginBottom: 6, color: "var(--rest)" }}>🔔 헬스장 직원 호출 메시지</div>
               <div style={{ display: "flex", gap: 6 }}>

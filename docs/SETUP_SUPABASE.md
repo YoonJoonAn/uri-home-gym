@@ -67,3 +67,6 @@ delete from auth.mfa_factors where user_id = (select id from auth.users where em
 ## 아직 서버로 옮기지 않은 것 (다음 단계)
 운동 기록·신체정보·출퇴근·직원 호출·회원 이용권 연장은 아직 각자 기기의 localStorage 입니다.
 다음 단계에서 테이블(RLS 포함)로 옮겨 기기 간 동기화와 지점 단위 공유를 구현합니다.
+
+## 004 — 지점 운영(회원권·출석·출퇴근·직원 호출)
+`supabase/migrations/004_gym_ops.sql` 을 SQL Editor 에서 실행하세요. (001~003 이후, 여러 번 실행해도 안전)

@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { CloudMemberPanel, CloudStaffPanel } from "./CloudGymOps.jsx";
 import { useApp } from "../AppContext.jsx";
 import { addDays } from "../lib/db.js";
 import { ROLE_LABEL, supabase } from "../lib/supabase.js";
@@ -210,6 +211,7 @@ function OwnerConsole() {
 export default function GymAdminView() {
   const { db, update, cloud, me } = useApp();
   const ga = db.gymAdmin;
+  const cloudMe = cloud && !!me;
   // 클라우드 모드: 서버가 정한 권한 이상의 화면은 열 수 없음 (비로그인=일반회원)
   const serverRole = cloud ? (me?.role || "member") : "owner";
   const allowed = serverRole === "member" ? ["member"] : serverRole === "staff" ? ["member", "staff"] : ["member", "staff", "owner"];
@@ -226,19 +228,32 @@ export default function GymAdminView() {
             {allowed.includes("owner") && <button className={"env-btn" + (role === "owner" ? " active" : "")} onClick={() => setRole("owner")}>👑 사장님</button>}
           </div>
         </div>
-        <div className="tip-box" style={{ marginTop: 0 }}>
-          📢 <strong>[{ga.branchName}] 공지:</strong> {ga.notice}
-        </div>
+        {!cloudMe && (
+          <div className="tip-box" style={{ marginTop: 0 }}>
+            📢 <strong>[{ga.branchName}] 공지:</strong> {ga.notice}
+          </div>
+        )}
       </div>
       {cloud && (
         <div className="tip-box" style={{ marginBottom: 14, marginTop: 0 }}>
-          🔐 내 계정 권한: <strong>{me ? ROLE_LABEL[me.role] : "비로그인(체험)"}</strong> · 아래 출퇴근·호출·회원 연장 데이터는 아직 <strong>이 기기에만 저장되는 연습용</strong>입니다. (지점·공지·알바 등록은 서버에 저장)
+          🔐 내 계정 권한: <strong>{me ? ROLE_LABEL[me.role] : "비로그인(체험)"}</strong>
+          {me ? " · 지점·공지·알바·회원권·출석·출퇴근·호출은 모두 서버에 저장됩니다." : " · 로그인하면 서버 저장 기능을 쓸 수 있고, 지금은 이 기기에만 저장되는 체험 화면입니다."}
         </div>
       )}
-      {cloud && serverRole === "owner" && <OwnerConsole />}
-      {role === "member" && <MemberPanel ga={ga} />}
-      {role === "staff" && <StaffPanel ga={ga} />}
-      {role === "owner" && <OwnerPanel ga={ga} />}
+      {cloud && serverRole === "owner" && role === "owner" && <OwnerConsole />}
+      {cloudMe ? (
+        <>
+          {role === "member" && <CloudMemberPanel />}
+          {role === "staff" && <CloudStaffPanel isOwner={false} />}
+          {role === "owner" && <CloudStaffPanel isOwner />}
+        </>
+      ) : (
+        <>
+          {role === "member" && <MemberPanel ga={ga} />}
+          {role === "staff" && <StaffPanel ga={ga} />}
+          {role === "owner" && <OwnerPanel ga={ga} />}
+        </>
+      )}
     </div>
   );
 }
