@@ -168,34 +168,3 @@ export function makeLog(st: ExerciseItem, weightKg?: number, sets = 1): WorkoutL
   return { date: localDateStr(), title: st.title, reps: total, kcal, muscleGainG };
 }
 
-export function buildTodayMarkdown(db: DB) {
-  const todayStr = localDateStr();
-  const todayLogs = db.logs.filter((l) => l.date === todayStr);
-  const totalKcal = todayLogs.reduce((a, b) => a + b.kcal, 0);
-  const totalMus = todayLogs.reduce((a, b) => a + b.muscleGainG, 0).toFixed(1);
-  const b = db.body;
-  const gym = db.envMode === "gym";
-  return [
-    "---",
-    `date: ${todayStr}`,
-    "tags: [홈트, 운동기록, 우리집헬린이]",
-    `env: ${gym ? db.gymName : "홈트"}`,
-    `weight_kg: ${b.weight}`,
-    `muscle_kg: ${b.muscle}`,
-    `total_kcal: ${totalKcal}`,
-    `est_muscle_gain_g: ${totalMus}`,
-    "---",
-    "",
-    `# 🏋️ ${todayStr} 운동 기록`,
-    "",
-    `- **환경:** ${gym ? `헬스장 (${db.gymName})` : "홈트"}`,
-    `- **신체 정보:** ${b.gender === "M" ? "남성" : "여성"} · ${b.height}cm · ${b.weight}kg (골격근 ${b.muscle}kg)`,
-    `- **오늘 요약:** 총 **${todayLogs.length}종** 완료 · **${totalKcal} kcal** 소모 · 추정 근성장 **+${totalMus} g**`,
-    "",
-    "## 완료한 동작",
-    ...(todayLogs.length
-      ? todayLogs.map((l, i) => `- [x] ${i + 1}. **${l.title}** (${l.reps}회 · ${l.kcal} kcal)`)
-      : ["- [ ] 아직 완료한 동작이 없습니다."]),
-    ""
-  ].join("\n");
-}

@@ -1,8 +1,9 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { Gender } from "../types";
 import { useApp } from "../AppContext";
+import InbodyCard from "./InbodyCard";
 import { CATEGORIES, DUMBBELL_MAX_OPTIONS, DUMBBELL_PREFIX, HOME_EQUIP_OPTIONS } from "../data/exercises";
-import { buildTodayMarkdown, dumbbellMax, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db";
+import { dumbbellMax, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db";
 
 function AuthCard() {
   const { db, update, toast, me, cloud, auth, setGateOpen } = useApp();
@@ -198,60 +199,6 @@ function EquipCards() {
   );
 }
 
-function ObsidianCard() {
-  const { db, toast, obsidian: o } = useApp();
-  const md = () => buildTodayMarkdown(db);
-  const todayStr = localDateStr();
-
-  function copy() {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(md()).then(() => toast("Obsidian 마크다운이 복사되었습니다!")).catch(() => {});
-    }
-  }
-  function download() {
-    const blob = new Blob([md()], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url; a.download = `${todayStr}_운동기록.md`;
-    document.body.appendChild(a); a.click(); document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    toast(`${todayStr}_운동기록.md 다운로드 시작!`);
-  }
-
-  return (
-    <div className="panel-card" style={{ marginTop: 14 }}>
-      <div className="routine-header">
-        <h2>📂 Obsidian 로컬 폴더 직접 연결 <small className="sub">(localhost 전용)</small></h2>
-        <span className="mode-pill">{o.name ? `연결됨: ${o.name}` : "미연결"}</span>
-      </div>
-      <p style={{ fontSize: "0.8rem", color: "var(--muted)", marginBottom: 10 }}>
-        PC 크롬/엣지에서 폴더 선택 버튼을 누르면, 운동 기록(<code>YYYY-MM-DD_운동기록.md</code>)을 선택한 폴더에 직접 읽고 쓸 수 있습니다. (폴더 연결은 보안 컨텍스트에서만 지원되며, 지원하지 않는 브라우저에서는 복사/다운로드를 사용하세요.)
-      </p>
-      <div className="ctrl-group" style={{ marginBottom: 10 }}>
-        <button className="btn-primary" onClick={o.connect}>📂 Obsidian 폴더 연결</button>
-        <button className="btn-amber" onClick={() => o.writeToday(db, false)}>📝 오늘 기록 .md 저장</button>
-        <button className="btn-secondary" onClick={o.readNotes}>🔄 폴더 노트 읽기</button>
-        <button className="btn-secondary" onClick={copy}>📋 마크다운 복사</button>
-        <button className="btn-secondary" onClick={download}>⬇️ .md 다운로드</button>
-      </div>
-      <label className="check-chip" style={{ marginBottom: 10 }}>
-        <input type="checkbox" checked={o.autoSave} onChange={(e) => o.setAutoSave(e.target.checked)} />
-        <span>운동 완료 시 연결된 Obsidian 폴더에 자동 저장</span>
-      </label>
-      <div className="tip-box" style={{ marginTop: 6 }}>
-        {o.notes.type === "list" ? (
-          <>
-            <strong>📁 {o.notes.folder} ({o.notes.count}개 노트):</strong>
-            {(o.notes.files || []).map((f) => <div key={f.name}>• <code>{f.name}</code> ({f.size}B)</div>)}
-          </>
-        ) : (
-          o.notes.text || <>연결된 폴더의 <code>.md</code> 노트 목록이 여기에 표시됩니다.</>
-        )}
-      </div>
-    </div>
-  );
-}
-
 export default function AccountView() {
   return (
     <div className="view-section active">
@@ -259,8 +206,8 @@ export default function AccountView() {
         <AuthCard />
         <BodyCard />
       </div>
+      <InbodyCard />
       <EquipCards />
-      <ObsidianCard />
     </div>
   );
 }

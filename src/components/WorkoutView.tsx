@@ -9,7 +9,7 @@ import { embedSrc } from "../lib/customExercises";
 import { getRecommendedWeightText, localDateStr, makeLog } from "../lib/db";
 
 function usePlayer() {
-  const { db, update, obsidian } = useApp();
+  const { db, update } = useApp();
   const videoRef = useRef<HTMLVideoElement>(null);
   const depsRef = useRef<PlayerDeps>({} as PlayerDeps);
   const [, force] = useReducer((x) => x + 1, 0);
@@ -19,12 +19,10 @@ function usePlayer() {
     db,
     video: videoRef.current,
     onRoutineDone(items: ExerciseItem[], sets: number) {
-      const next = update((d) => { items.forEach((it) => d.logs.push(makeLog(it, d.body.weight, sets))); });
-      if (obsidian.connected() && obsidian.autoSave) obsidian.writeToday(next, true);
+      update((d) => { items.forEach((it) => d.logs.push(makeLog(it, d.body.weight, sets))); });
     },
     onSingleDone(item: ExerciseItem, sets: number) {
-      const next = update((d) => { d.logs.push(makeLog(item, d.body.weight, sets)); });
-      if (obsidian.connected() && obsidian.autoSave) obsidian.writeToday(next, true);
+      update((d) => { d.logs.push(makeLog(item, d.body.weight, sets)); });
     }
   };
 
@@ -80,7 +78,7 @@ function ClipPlayer({ st }: { st: ExerciseItem }) {
 }
 
 export default function WorkoutView({ active }: { active?: boolean }) {
-  const { db, update, toast, obsidian, me: account, cloud, exVersion } = useApp();
+  const { db, update, toast, me: account, cloud, exVersion } = useApp();
   void exVersion; // 등록 운동이 바뀌면 다시 그림
   const cloudMember = cloud && !!account; // 클라우드 로그인 시 이용권·출석·호출은 서버 데이터
   const { P, videoRef } = usePlayer();
@@ -150,9 +148,8 @@ export default function WorkoutView({ active }: { active?: boolean }) {
 
   function saveMemo() {
     const text = memo.trim();
-    const next = text ? update((d) => { d.memos.push({ date: localDateStr(), text }); }) : db;
-    if (obsidian.connected()) obsidian.writeToday(next, false);
-    else toast("운동 메모 및 오늘 기록이 저장되었습니다!");
+    if (text) update((d) => { d.memos.push({ date: localDateStr(), text }); });
+    toast("운동 메모 및 오늘 기록이 저장되었습니다!");
   }
 
   return (

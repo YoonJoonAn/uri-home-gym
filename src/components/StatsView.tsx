@@ -3,6 +3,8 @@ import type { WorkoutLog } from "../types";
 import { useApp } from "../AppContext";
 import { localDateStr } from "../lib/db";
 import AiCoach from "./AiCoach";
+import { exportBackupJson, exportLogsCsv } from "../lib/exportData";
+import { supabase } from "../lib/supabase";
 
 export default function StatsView() {
   const { db, update, toast, cloud } = useApp();
@@ -61,11 +63,19 @@ export default function StatsView() {
       <div className="panel-card" style={{ marginBottom: 14 }}>
         <div className="routine-header">
           <h2>📊 나의 운동 통계 <small className="sub">(오늘 · 1주일 · 1달 누적)</small></h2>
+          <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          <button className="btn-secondary" onClick={() => { const c = exportLogsCsv(db); toast(c ? `운동 기록 ${c}건을 CSV로 내려받습니다.` : "내려받을 기록이 아직 없습니다."); }}>📥 CSV</button>
+          <button className="btn-secondary" onClick={async () => {
+            let ib: unknown[] = [];
+            if (cloud && supabase) { const { data } = await supabase.from("inbody_records").select("*").order("measured_on"); ib = data || []; }
+            exportBackupJson(db, ib); toast("전체 백업(JSON)을 내려받습니다.");
+          }}>📦 백업</button>
           <button className="btn-secondary" onClick={() => {
             if (cloud && !window.confirm("모든 운동 기록을 삭제합니다. 서버에 저장된 기록도 함께 삭제되며 되돌릴 수 없습니다.\n계속할까요?")) return;
             update((d) => { d.logs = []; });
             toast("통계 기록이 초기화되었습니다.");
           }}>기록 초기화</button>
+          </div>
         </div>
         <div className="grid-3">
           <Box label="오늘 완료한 운동 / 소모 칼로리" s={t} />

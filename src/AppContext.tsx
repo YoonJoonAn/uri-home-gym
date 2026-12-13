@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Session } from "@supabase/supabase-js";
 import type { DB, Gender, Role } from "./types";
-import { buildTodayMarkdown, loadDB, localDateStr, personalDefaults, saveDB } from "./lib/db";
+import { loadDB, personalDefaults, saveDB } from "./lib/db";
 import { personalSnapshot, runSync, settingsKey, stampIds } from "./lib/cloudSync";
 import { supabase, cloudEnabled } from "./lib/supabase";
 import { applyCustomExercises, fetchCustomExercises } from "./lib/customExercises";
@@ -16,17 +16,6 @@ export interface Me {
   cloud: boolean;
 }
 export interface SyncStatus { status: "idle" | "syncing" | "ok" | "error" | "offline"; at: number | null; error: string | null }
-export interface Notes { type: "text" | "list"; text?: string | null; folder?: string; count?: number; files?: { name: string; size: number }[] }
-export interface ObsidianApi {
-  name: string | null;
-  connected: () => boolean;
-  autoSave: boolean;
-  setAutoSave: (v: boolean) => void;
-  notes: Notes;
-  connect: () => Promise<void>;
-  readNotes: () => Promise<void>;
-  writeToday: (db: DB, silent?: boolean) => Promise<void>;
-}
 export interface AuthApi {
   signIn: (email: string, password: string) => Promise<{ error: { message: string } | null; data?: any }>;
   signUp: (a: { email: string; password: string; nickname: string; gender: string; birth: string }) => Promise<{ error: { message: string } | null; data?: any }>;
@@ -42,7 +31,6 @@ export interface AppCtx {
   toastState: { msg: string; show: boolean };
   gateOpen: boolean;
   setGateOpen: (v: boolean) => void;
-  obsidian: ObsidianApi;
   cloud: boolean;
   me: Me | null;
   auth: AuthApi;
@@ -282,83 +270,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => { document.removeEventListener("visibilitychange", onVis); window.removeEventListener("online", onOnline); window.removeEventListener("focus", onOnline); };
   }, [scheduleSync]);
 
-  // ---- Obsidian (File System Access API, localhost 전용) ----
-  const dirHandle = useRef<any>(null);
-  const [obsName, setObsName] = useState<string | null>(null);
-  const [autoSave, setAutoSave] = useState(true);
-  const [notes, setNotes] = useState<Notes>({ type: "text", text: null });
-
-  const readNotes = useCallback(async () => {
-    const h = dirHandle.current;
-    if (!h) {
-      setNotes({ type: "text", text: "먼저 [📂 Obsidian 폴더 연결] 버튼으로 로컬 폴더를 선택해 주세요." });
-      return;
-    }
-    try {
-      const files: { name: string; size: number }[] = [];
-      for await (const entry of h.values()) {
-        if (entry.kind === "file" && entry.name.endsWith(".md")) {
-          const file = await entry.getFile();
-          files.push({ name: entry.name, size: file.size });
-        }
-      }
-      files.sort((a, b) => b.name.localeCompare(a.name));
-      if (!files.length) {
-        setNotes({ type: "text", text: "폴더에 .md 파일이 아직 없습니다. 오늘 운동 기록을 저장해 보세요!" });
-      } else {
-        setNotes({ type: "list", folder: h.name, count: files.length, files: files.slice(0, 8) });
-      }
-    } catch (err) {
-      setNotes({ type: "text", text: "폴더 읽기 중 오류가 발생했습니다: " + (err as Error).message });
-    }
-  }, []);
-
-  const writeToday = useCallback(async (dbSnapshot: DB, silent = false) => {
-    const h = dirHandle.current;
-    if (!h) {
-      if (!silent) toast("먼저 Obsidian 폴더를 연결해 주세요.");
-      return;
-    }
-    try {
-      const fileName = `${localDateStr()}_운동기록.md`;
-      const fh = await h.getFileHandle(fileName, { create: true });
-      const w = await fh.createWritable();
-      await w.write(buildTodayMarkdown(dbSnapshot));
-      await w.close();
-      if (!silent) toast(`${fileName} 저장 완료!`);
-      await readNotes();
-    } catch (_) {
-      if (!silent) toast("저장 실패: localhost 환경인지 확인해 주세요.");
-    }
-  }, [toast, readNotes]);
-
-  const connect = useCallback(async () => {
-    if (!(window as any).showDirectoryPicker) {
-      toast("이 브라우저에서는 폴더 연결이 제한됩니다. PC 크롬/엣지의 localhost 환경에서 시도해 주세요.");
-      return;
-    }
-    try {
-      dirHandle.current = await (window as any).showDirectoryPicker({ mode: "readwrite" });
-      setObsName(dirHandle.current.name);
-      toast(`Obsidian 폴더(${dirHandle.current.name}) 연결 완료!`);
-      await readNotes();
-    } catch (err) {
-      if (err && (err as Error).name !== "AbortError") toast("폴더 연결 실패: PC에서 localhost 로 실행 후 시도해 주세요.");
-    }
-  }, [toast, readNotes]);
-
-  const obsidian: ObsidianApi = {
-    name: obsName,
-    connected: () => !!dirHandle.current,
-    autoSave,
-    setAutoSave,
-    notes,
-    connect,
-    readNotes,
-    writeToday
-  };
-
-  const value: AppCtx = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile, aal, refreshAal, syncState, syncNow, exVersion: exTick, reloadExercises,
+  const value: AppCtx = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, cloud: cloudEnabled, me, auth, session, refreshProfile, aal, refreshAal, syncState, syncNow, exVersion: exTick, reloadExercises,
     // 관리자·사장님·알바는 Google OTP(aal2) 필수
     mfaPending: cloudEnabled && !!me && ["admin", "owner", "staff"].includes(me.role) && aal !== "aal2" };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
