@@ -5,6 +5,13 @@ import { getRecommendedWeightText, pickRandom5ByDifficulty, pickRandom5ForCatego
 
 export const TODAY_DAY = new Date().getDay();
 
+export const DEFAULT_SETS = 4;
+const SETS_KEY = "homet_sets";
+export function loadSets() {
+  try { const n = parseInt(localStorage.getItem(SETS_KEY) || "", 10); if (n >= 1 && n <= 10) return n; } catch { /* ignore */ }
+  return DEFAULT_SETS;
+}
+
 export function getDefaultCategoryId() {
   const match = CATEGORIES.find((c) => c.dayIndex === TODAY_DAY);
   return match ? match.id : "stretch";
@@ -27,6 +34,9 @@ export interface PlayerState {
   soundEnabled: boolean;
   speed: number;
   restDuration: number;
+  sets: number; // 목표 세트 수 (기본 4)
+  set: number; // 지금 진행 중인 세트
+  restNext: { idx: number; set: number };
   restRemaining: number;
   completedIds: Set<string>;
   stageType: "video" | "gif" | null;
@@ -41,8 +51,8 @@ export interface PlayerState {
 export interface PlayerDeps {
   db: DB;
   video: HTMLVideoElement | null;
-  onRoutineDone: (items: ExerciseItem[]) => void;
-  onSingleDone: (item: ExerciseItem) => void;
+  onRoutineDone: (items: ExerciseItem[], sets: number) => void;
+  onSingleDone: (item: ExerciseItem, sets: number) => void;
 }
 
 const isPlaying = (m: string) => m === "full" || m === "single";
@@ -70,6 +80,9 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
     soundEnabled: true,
     speed: 1,
     restDuration: 30,
+    sets: loadSets(),
+    set: 1,
+    restNext: { idx: 0, set: 1 },
     restRemaining: 30,
     completedIds: new Set(),
     stageType: null, // "video" | "gif" | null
@@ -158,9 +171,10 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
     rafId = requestAnimationFrame(tick);
   }
 
-  function startStage(index: number, isFull: boolean) {
+  function startStage(index: number, isFull: boolean, set = 1) {
     clearTimers();
     S.idx = index;
+    S.set = set;
     S.isFullRoutine = isFull;
     S.mode = isFull ? "full" : "single";
     S.rep = 1;
@@ -210,6 +224,7 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
     S.mode = "prep";
     S.paused = false;
     S.restRemaining = S.restDuration;
+    S.restNext = { idx: 0, set: 1 };
     const first = S.items[0];
     S.restHeader = `🧘 스트레칭 후 시작! · 1번 기구 세팅 (${S.restDuration}초)`;
     S.skipLabel = "세팅 완료 · 바로 시작 ⏭";
@@ -226,19 +241,40 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
     S.mode = "rest";
     S.paused = false;
     S.restRemaining = S.restDuration;
+    S.restNext = { idx: nextIndex, set: 1 };
     const next = S.items[nextIndex];
     S.restHeader = getDeps().db.envMode === "gym" ? "🏢 다음 기구 이동 & 미리보기" : "잠시 숨 고르기 · 다음 동작 미리보기";
     S.skipLabel = "휴식 건너뛰기 ⏭";
     S.thumb = thumbOf(next);
-    S.nextPreview = `다음: ${next.title} (${next.reps}${next.unit || "회"}) · ${equipLabel(next)}`;
+    S.nextPreview = `다음: ${next.title} (${next.reps}${next.unit || "회"} × ${S.sets}세트) · ${equipLabel(next)}`;
     chime([523.25, 659.25]);
     bump();
     countdown(() => startStage(nextIndex, true));
   }
 
+  // 세트 사이 휴식: 같은 동작의 다음 세트로
+  function startRestBetweenSets(nextSet: number) {
+    clearTimers();
+    video()?.pause();
+    const st = S.items[S.idx];
+    S.mode = "rest";
+    S.paused = false;
+    S.restRemaining = S.restDuration;
+    S.restNext = { idx: S.idx, set: nextSet };
+    S.restHeader = `💪 ${nextSet - 1}세트 완료! 잠시 숨 고르기`;
+    S.skipLabel = "휴식 건너뛰기 ⏭";
+    S.thumb = thumbOf(st);
+    S.nextPreview = `${st.title} · ${nextSet}/${S.sets}세트 (${st.reps}${st.unit || "회"})`;
+    chime([523.25, 659.25]);
+    bump();
+    const full = S.isFullRoutine;
+    countdown(() => startStage(S.idx, full, nextSet));
+  }
+
   function finishCurrentStage() {
     clearTimers();
     const st = S.items[S.idx];
+    if (S.set < S.sets) { startRestBetweenSets(S.set + 1); return; }
     S.completedIds.add(st.id);
     const hasNext = S.idx < S.items.length - 1;
     if (S.isFullRoutine && hasNext) {
@@ -249,17 +285,17 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
     S.mode = "done";
     chime([523.25, 659.25, 783.99, 1046.5]);
     if (S.isFullRoutine) {
-      getDeps().onRoutineDone(S.items);
+      getDeps().onRoutineDone(S.items, S.sets);
       S.done = {
         title: S.activeDiffFilter ? `🎉 ${S.activeDiffFilter} 5종 완주!` : "오늘의 루틴 완료!",
-        subtitle: `${S.items.length}개 동작 완료! [📊 통계] 탭에서 소모 칼로리와 근성장량을 확인해 보세요.`,
+        subtitle: `${S.items.length}개 동작 × ${S.sets}세트 완료! [📊 통계] 탭에서 소모 칼로리와 근성장량을 확인해 보세요.`,
         showNext: false
       };
     } else {
-      getDeps().onSingleDone(st);
+      getDeps().onSingleDone(st, S.sets);
       S.done = {
         title: "동작 완료!",
-        subtitle: `${st.title} (${st.reps}${st.unit || "회"}) 완료 · 통계에 기록되었습니다.`,
+        subtitle: `${st.title} (${st.reps}${st.unit || "회"} × ${S.sets}세트) 완료 · 통계에 기록되었습니다.`,
         showNext: hasNext
       };
     }
@@ -314,19 +350,18 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
       }
       bump();
     },
-    restartStage() { ensureAudio(); startStage(S.idx, S.isFullRoutine); },
+    restartStage() { ensureAudio(); startStage(S.idx, S.isFullRoutine, S.set); },
     skipStage() {
       ensureAudio();
       if (S.mode === "prep") { clearTimers(); startStage(0, true); }
-      else if (S.mode === "rest") { clearTimers(); startStage(S.idx + 1, true); }
+      else if (S.mode === "rest") { clearTimers(); startStage(S.restNext.idx, S.isFullRoutine, S.restNext.set); }
       else if (S.idx < S.items.length - 1) startStage(S.idx + 1, S.isFullRoutine);
       else finishCurrentStage();
     },
     skipRest() {
       ensureAudio();
-      const wasPrep = S.mode === "prep";
       clearTimers();
-      startStage(wasPrep ? 0 : S.idx + 1, true);
+      startStage(S.restNext.idx, S.isFullRoutine, S.restNext.set);
     },
     addRest() { S.restRemaining += 10; bump(); },
     toggleSound() {
@@ -338,6 +373,11 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
       S.speed = parseFloat(String(v)) || 1;
       const el = video();
       if (el) el.playbackRate = S.speed;
+      bump();
+    },
+    setSets(v: string | number) {
+      S.sets = Math.min(10, Math.max(1, parseInt(String(v), 10) || DEFAULT_SETS));
+      try { localStorage.setItem(SETS_KEY, String(S.sets)); } catch { /* ignore */ }
       bump();
     },
     setRestDuration(v: string | number) { S.restDuration = parseInt(String(v), 10) || 30; bump(); },

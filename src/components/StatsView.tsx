@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { WorkoutLog } from "../types";
 import { useApp } from "../AppContext";
 import { localDateStr } from "../lib/db";
@@ -5,6 +6,8 @@ import AiCoach from "./AiCoach";
 
 export default function StatsView() {
   const { db, update, toast, cloud } = useApp();
+  const [weekOff, setWeekOff] = useState(0); // 0 = 이번(최근 7일), -1 = 이전 주 …
+  const [shown, setShown] = useState(30);
   const now = new Date();
   const todayStr = localDateStr(now);
   const weekAgo = localDateStr(new Date(now.getTime() - 6 * 86400000));
@@ -19,12 +22,26 @@ export default function StatsView() {
     if (l.date >= monthAgo) { m.cnt++; m.kcal += l.kcal; m.mus += l.muscleGainG; }
   });
 
+  // 주 단위 이동: weekOff 만큼 7일씩 뒤로
+  const endDate = new Date(now.getTime() + weekOff * 7 * 86400000);
+  const wDayMap: Record<string, number> = {};
+  const wTot = { cnt: 0, kcal: 0, mus: 0 };
+  const firstDate = db.logs.reduce((a, l) => (l.date < a ? l.date : a), todayStr);
   const days = [];
   for (let i = 6; i >= 0; i--) {
-    const d = new Date(now.getTime() - i * 86400000);
+    const d = new Date(endDate.getTime() - i * 86400000);
     const key = localDateStr(d);
-    days.push({ key, label: `${d.getMonth() + 1}/${d.getDate()}`, val: dayMap[key] || 0 });
+    days.push({ key, label: `${d.getMonth() + 1}/${d.getDate()}`, val: 0 });
   }
+  const rangeFrom = days[0].key, rangeTo = days[6].key;
+  db.logs.forEach((l) => {
+    if (l.date >= rangeFrom && l.date <= rangeTo) { wDayMap[l.date] = (wDayMap[l.date] || 0) + l.kcal; wTot.cnt++; wTot.kcal += l.kcal; wTot.mus += l.muscleGainG; }
+  });
+  days.forEach((d) => { d.val = wDayMap[d.key] || 0; });
+  const canOlder = rangeFrom > firstDate;
+  const byDate: Record<string, WorkoutLog[]> = {};
+  db.logs.forEach((l) => { (byDate[l.date] ||= []).push(l); });
+  const dateKeys = Object.keys(byDate).sort().reverse();
   const maxV = Math.max(100, ...days.map((d) => d.val));
 
   const b = db.body;
@@ -59,7 +76,13 @@ export default function StatsView() {
 
       <div className="grid-2">
         <div className="panel-card">
-          <h3 style={{ fontSize: "0.95rem", marginBottom: 10 }}>📈 최근 7일 일별 소모 칼로리 <small className="sub">(kcal)</small></h3>
+          <h3 style={{ fontSize: "0.95rem", marginBottom: 6 }}>📈 일별 소모 칼로리 <small className="sub">(kcal)</small></h3>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 8 }}>
+            <button type="button" className="btn-secondary" disabled={!canOlder} onClick={() => setWeekOff((w) => w - 1)}>◀ 이전 주</button>
+            <span style={{ fontSize: "0.8rem", textAlign: "center" }}>{rangeFrom.slice(5).replace("-", "/")} ~ {rangeTo.slice(5).replace("-", "/")}{weekOff === 0 ? " (최근 7일)" : ""}</span>
+            <button type="button" className="btn-secondary" disabled={weekOff >= 0} onClick={() => setWeekOff((w) => w + 1)}>다음 주 ▶</button>
+          </div>
+          <div style={{ fontSize: "0.78rem", color: "var(--muted)", marginBottom: 8 }}>이 주 합계: {wTot.cnt}종 · {wTot.kcal} kcal · 근성장 +{wTot.mus.toFixed(1)} g{weekOff !== 0 && <> · <a href="#" onClick={(e) => { e.preventDefault(); setWeekOff(0); }}>오늘로</a></>}</div>
           <div className="bar-chart">
             {days.map((d) => (
               <div className="bar-col" key={d.key}>
@@ -84,6 +107,20 @@ export default function StatsView() {
               : "아직 오늘 완료한 운동 기록이 없습니다."}
           </div>
         </div>
+      </div>
+      <div className="panel-card" style={{ marginTop: 14 }}>
+        <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>🗂️ 전체 운동 기록 <small className="sub">(지금까지 {db.logs.length}건)</small></h3>
+        {dateKeys.length === 0 && <div style={{ fontSize: "0.8rem", color: "var(--muted)" }}>아직 기록이 없습니다.</div>}
+        {dateKeys.slice(0, shown).map((k) => {
+          const L = byDate[k];
+          return (
+            <div key={k} style={{ borderTop: "1px solid rgba(148,163,184,.18)", padding: "8px 0", fontSize: "0.8rem" }}>
+              <strong>{k}</strong> <span style={{ color: "var(--muted)" }}>· {L.length}종 · {L.reduce((a, l) => a + l.kcal, 0)} kcal</span>
+              <div style={{ color: "#cbd5e1", marginTop: 2 }}>{L.map((l, i) => <div key={i}>• {l.title} ({l.reps}회 · {l.kcal} kcal)</div>)}</div>
+            </div>
+          );
+        })}
+        {dateKeys.length > shown && <button className="btn-secondary" style={{ marginTop: 8 }} onClick={() => setShown((n) => n + 30)}>더 보기 ({dateKeys.length - shown}일 남음)</button>}
       </div>
       <AiCoach />
     </div>

@@ -147,12 +147,13 @@ export function pickRandom5ByDifficulty(cat: Category, diff: string) {
 }
 
 // 운동 1건 완료 → 로그 (칼로리 / 가상 근성장량)
-export function makeLog(st: ExerciseItem, weightKg?: number): WorkoutLog {
-  const mins = ((st.repMs || 2000) * st.reps) / 60000;
+export function makeLog(st: ExerciseItem, weightKg?: number, sets = 1): WorkoutLog {
+  const total = st.reps * sets;
+  const mins = ((st.repMs || 2000) * total) / 60000;
   const met = st.difficulty === "어려움" ? 6.0 : st.difficulty === "보통" ? 4.5 : 3.2;
   const kcal = Math.max(4, Math.round(met * (weightKg || 70) * (mins / 60) * 1.8));
   const muscleGainG = Number((kcal * 0.035).toFixed(1));
-  return { date: localDateStr(), title: st.title, reps: st.reps, kcal, muscleGainG };
+  return { date: localDateStr(), title: st.title, reps: total, kcal, muscleGainG };
 }
 
 export function buildTodayMarkdown(db: DB) {

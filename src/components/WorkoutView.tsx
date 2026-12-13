@@ -18,12 +18,12 @@ function usePlayer() {
   depsRef.current = {
     db,
     video: videoRef.current,
-    onRoutineDone(items: ExerciseItem[]) {
-      const next = update((d) => { items.forEach((it) => d.logs.push(makeLog(it, d.body.weight))); });
+    onRoutineDone(items: ExerciseItem[], sets: number) {
+      const next = update((d) => { items.forEach((it) => d.logs.push(makeLog(it, d.body.weight, sets))); });
       if (obsidian.connected() && obsidian.autoSave) obsidian.writeToday(next, true);
     },
-    onSingleDone(item: ExerciseItem) {
-      const next = update((d) => { d.logs.push(makeLog(item, d.body.weight)); });
+    onSingleDone(item: ExerciseItem, sets: number) {
+      const next = update((d) => { d.logs.push(makeLog(item, d.body.weight, sets)); });
       if (obsidian.connected() && obsidian.autoSave) obsidian.writeToday(next, true);
     }
   };
@@ -94,6 +94,17 @@ export default function WorkoutView({ active }: { active?: boolean }) {
   const st = S.items[S.idx];
   const hudSt = st || S.items[0];
   const activeNow = isActiveMode(S.mode);
+
+  // 다른 화면으로 이동하거나 앱/탭이 백그라운드로 가면 자동 일시정지 (보이지 않는데 효과음이 나던 문제 방지)
+  const pauseIfRunning = () => { if (isActiveMode(P.S.mode) && !P.S.paused) P.togglePause(); };
+  const pauseRef = useRef(pauseIfRunning);
+  pauseRef.current = pauseIfRunning;
+  useEffect(() => { if (!active) pauseRef.current(); }, [active]);
+  useEffect(() => {
+    const f = () => { if (document.visibilityState === "hidden") pauseRef.current(); };
+    document.addEventListener("visibilitychange", f);
+    return () => document.removeEventListener("visibilitychange", f);
+  }, []);
   const todayCat = CATEGORIES.find((c) => c.id === S.todayCatId) || CATEGORIES[0];
   const me = db.gymAdmin.members[0];
   const b = db.body;
@@ -114,15 +125,15 @@ export default function WorkoutView({ active }: { active?: boolean }) {
   } else if (S.mode === "prep") {
     banner = "1번 동작 미리보기 · 기구 세팅"; pill = `${S.restDuration}초 세팅`; pillCls += " rest";
   } else if (S.mode === "rest") {
-    banner = "다음 동작 미리보기 · 휴식/이동"; pill = `${S.restDuration}초 대기`; pillCls += " rest";
+    banner = S.restNext.idx === S.idx ? `세트 사이 휴식 · 다음 ${S.restNext.set}/${S.sets}세트` : "다음 동작 미리보기 · 휴식/이동"; pill = `${S.restDuration}초 대기`; pillCls += " rest";
   } else if (S.mode === "done") {
     banner = "운동 완료!"; pill = "완료";
   } else {
     banner = st.title;
     pill = S.activeDiffFilter
-      ? `${S.activeDiffFilter} 랜덤 (${S.idx + 1}/${S.items.length})`
-      : S.isAllMode ? `주5일 랜덤 (${S.idx + 1}/${S.items.length})`
-      : S.isFullRoutine ? "전체 진행 중" : "개별 연습 중";
+      ? `${S.activeDiffFilter} 랜덤 (${S.idx + 1}/${S.items.length}) · ${S.set}/${S.sets}세트`
+      : S.isAllMode ? `주5일 랜덤 (${S.idx + 1}/${S.items.length}) · ${S.set}/${S.sets}세트`
+      : S.isFullRoutine ? `전체 진행 중 · ${S.set}/${S.sets}세트` : `개별 연습 중 · ${S.set}/${S.sets}세트`;
   }
 
   const doneInList = S.items.filter((it) => S.completedIds.has(it.id)).length;
@@ -222,7 +233,7 @@ export default function WorkoutView({ active }: { active?: boolean }) {
               <div className="rep-hud">
                 <div className="rep-hud-top">
                   <span className="rep-hud-title">{hudSt.title}</span>
-                  <span className="rep-hud-count">{S.rep} / {hudSt.reps}{unit(hudSt)}</span>
+                  <span className="rep-hud-count">{S.set}/{S.sets}세트 · {S.rep} / {hudSt.reps}{unit(hudSt)}</span>
                 </div>
                 <div className="progress-track">
                   <div className="progress-fill" style={{ width: `${Math.min(100, Math.max(0, (S.rep / hudSt.reps) * 100))}%` }} />
@@ -237,7 +248,7 @@ export default function WorkoutView({ active }: { active?: boolean }) {
                   {(cat.id === S.todayCatId ? "📅 오늘 추천 · " : "") + `${cat.label} (${S.items.length}동작)`}
                 </div>
                 <p style={{ fontSize: "0.82rem", color: "var(--muted)", maxWidth: 270 }}>
-                  1번 동작 미리보기 + {S.restDuration}초 기구 세팅 후 자동 시작됩니다.
+                  1번 동작 미리보기 + {S.restDuration}초 기구 세팅 후 자동 시작됩니다. (동작마다 {S.sets}세트)
                 </p>
                 <button className="btn-primary" onClick={() => P.startFull()}>▶ 전체 루틴 시작하기</button>
               </div>
@@ -297,7 +308,15 @@ export default function WorkoutView({ active }: { active?: boolean }) {
           </div>
 
           <div className="settings-row">
-            <span>최초 기구 세팅 · 동작 사이 대기 시간</span>
+            <span>동작당 세트 수 (기본 4)</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+              <button type="button" className="btn-secondary" aria-label="세트 줄이기" disabled={S.sets <= 1} onClick={() => P.setSets(S.sets - 1)}>−</button>
+              <strong style={{ minWidth: 44, textAlign: "center" }}>{S.sets}세트</strong>
+              <button type="button" className="btn-secondary" aria-label="세트 늘리기" disabled={S.sets >= 10} onClick={() => P.setSets(S.sets + 1)}>＋</button>
+            </span>
+          </div>
+          <div className="settings-row">
+            <span>최초 기구 세팅 · 세트/동작 사이 대기 시간</span>
             <select value={String(S.restDuration)} onChange={(e) => P.setRestDuration(e.target.value)}>
               <option value="15">15초</option>
               <option value="20">20초</option>

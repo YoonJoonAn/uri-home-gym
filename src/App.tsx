@@ -2,8 +2,7 @@ import { useState } from "react";
 import { useApp } from "./AppContext";
 import AuthGate from "./components/AuthGate";
 import WorkoutView from "./components/WorkoutView";
-import StatsView from "./components/StatsView";
-import FoodView from "./components/FoodView";
+import StatsFoodView from "./components/StatsFoodView";
 import AccountView from "./components/AccountView";
 import ProfileView from "./components/ProfileView";
 import GymAdminView from "./components/GymAdminView";
@@ -20,8 +19,7 @@ type Tab = readonly [ViewId, string, string];
 
 const PRIMARY: Tab[] = [
   ["workout", "🏋️", "오늘의 운동"],
-  ["stats", "📊", "통계"],
-  ["food", "🥗", "식단"],
+  ["stats", "📊", "통계·식단"],
   ["account", "📋", "내 상태"],
   ["gym", "🏢", "지점·운영"]
 ];
@@ -94,8 +92,8 @@ export default function App() {
 
         {/* 운동 화면은 타이머가 계속 돌도록 항상 마운트해 둡니다 */}
         <WorkoutView active={view === "workout"} />
-        {view === "stats" && <StatsView />}
-        {view === "food" && <FoodView />}
+        {view === "stats" && <StatsFoodView />}
+        {view === "food" && <StatsFoodView initial="food" />}
         {view === "account" && <AccountView />}
         {view === "info" && <InfoView />}
         {view === "gym" && <GymAdminView />}
