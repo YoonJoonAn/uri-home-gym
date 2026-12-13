@@ -1,6 +1,7 @@
 import type { WorkoutLog } from "../types";
 import { useApp } from "../AppContext";
 import { localDateStr } from "../lib/db";
+import AiCoach from "./AiCoach";
 
 export default function StatsView() {
   const { db, update, toast, cloud } = useApp();
@@ -84,6 +85,7 @@ export default function StatsView() {
           </div>
         </div>
       </div>
+      <AiCoach />
     </div>
   );
 }

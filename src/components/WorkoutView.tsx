@@ -5,6 +5,7 @@ import { createPlayer, isActiveMode, TODAY_DAY, type PlayerDeps } from "../lib/p
 import type { ExerciseItem } from "../types";
 import ScrollRow from "./ScrollRow";
 import GymBar from "./GymBar";
+import { embedSrc } from "../lib/customExercises";
 import { getRecommendedWeightText, localDateStr, makeLog } from "../lib/db";
 
 function usePlayer() {
@@ -54,6 +55,27 @@ function RandomMenu({ P }: { P: ReturnType<typeof createPlayer> }) {
         </>
       )}
     </div>
+  );
+}
+
+// 영상 구간(시작~끝)이 있으면 그 구간만 반복 재생 (끝나면 iframe 을 다시 불러 시작 지점부터)
+function ClipPlayer({ st }: { st: ExerciseItem }) {
+  const [n, setN] = useState(0);
+  const len = st.endSec ? st.endSec - (st.startSec || 0) : 0;
+  useEffect(() => {
+    if (!len) return;
+    const t = setInterval(() => setN((x) => x + 1), (len + 1) * 1000);
+    return () => clearInterval(t);
+  }, [len, st.id]);
+  return (
+    <iframe
+      key={st.id + ":" + n}
+      title={st.title}
+      src={embedSrc(st.embedId!, st.startSec || 0, st.endSec)}
+      allow="autoplay; encrypted-media; picture-in-picture"
+      referrerPolicy="strict-origin-when-cross-origin"
+      style={{ width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }}
+    />
   );
 }
 
@@ -186,13 +208,7 @@ export default function WorkoutView({ active }: { active?: boolean }) {
                   </div>
                   <div className="gif-frame-wrap">
                     {st.embedId ? (
-                      <iframe
-                        title={st.title}
-                        src={`https://www.youtube-nocookie.com/embed/${st.embedId}?rel=0&playsinline=1&autoplay=1&mute=1&loop=1&playlist=${st.embedId}&modestbranding=1`}
-                        allow="autoplay; encrypted-media; picture-in-picture"
-                        referrerPolicy="strict-origin-when-cross-origin"
-                        style={{ width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }}
-                      />
+                      <ClipPlayer st={st} />
                     ) : (
                       <img src={S.imgSrc} alt={st.title} referrerPolicy="no-referrer" />
                     )}

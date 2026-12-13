@@ -88,3 +88,19 @@ delete from auth.mfa_factors where user_id = (select id from auth.users where em
 - 유튜브 주소를 붙여넣고 카테고리·이름·횟수를 입력하면, 앱 안에서 영상이 자동 재생되는 운동이 됩니다(횟수 세기·휴식·기록 동일). 링크는 회원에게 보이지 않습니다.
 - 영상은 유튜브 "공개" 또는 "일부 공개"여야 재생됩니다. 퍼가기가 막힌 영상은 재생되지 않습니다.
 - 등록한 운동은 해당 카테고리 루틴에 매번 최대 2개까지 우선 포함됩니다.
+
+## 008 — 영상 구간 지정
+`supabase/migrations/008_exercise_clip.sql` 을 SQL Editor 에서 실행하세요. (006 이후, 여러 번 실행해도 안전)
+운동 등록 때 시작·끝 시간(예: 1:05 ~ 2:10)을 넣으면 그 구간만 반복 재생되는 운동이 됩니다.
+
+## 007 — AI 기능 (코치 · 운영 도우미 · 영상 정보 채우기)
+1. SQL Editor 에서 `supabase/migrations/007_ai_quota.sql` 실행 (하루 사용 한도 표).
+2. Anthropic 콘솔(console.anthropic.com)에서 API 키 발급 → **본인이 직접** Supabase 대시보드
+   `Edge Functions → Secrets` 에 이름 `ANTHROPIC_API_KEY` 로 저장합니다. (키는 채팅·저장소·GitHub 에 절대 붙여넣지 마세요)
+3. 대시보드 `Edge Functions → Deploy a new function(Via Editor)` 에서 이름을 `ai-coach` 로 만들고
+   `supabase/functions/ai-coach/index.ts` 내용을 붙여넣어 Deploy. (JWT 검증은 기본값 ON 유지)
+4. 하루 한도: 일반회원 10회, 알바 30회, 사장님 40회, 관리자 60회 (한국 시간 기준). 비용은 Anthropic 사용량에 따라 청구됩니다.
+
+- **A. AI 운동 코치**(통계 화면): 오늘의 루틴 추천, 주간 리포트, 운동 질문. 이름·이메일은 보내지 않습니다.
+- **B. AI 운영 도우미**(사장님·관리자): 운영 요약, 공지 문구. 지점 통계만 서버가 직접 조회해 보냅니다(회원 이름 제외).
+- **C. 영상 정보 채우기**(운동 등록): 유튜브 제목을 참고해 이름·효과·안내 초안 작성. AI 는 영상을 직접 보지 못하므로 확인·수정이 필요합니다.

@@ -1,4 +1,5 @@
 import ExerciseManager from "./ExerciseManager";
+import AiOps from "./AiOps";
 import { useEffect, useState, type FormEvent } from "react";
 import type { GymAdmin } from "../types";
 import { CloudMemberPanel, CloudStaffPanel } from "./CloudGymOps";
@@ -253,7 +254,7 @@ export default function GymAdminView() {
           {me ? " · 지점·공지·알바·회원권·출석·출퇴근·호출은 모두 서버에 저장됩니다." : " · 로그인하면 서버 저장 기능을 쓸 수 있고, 지금은 이 기기에만 저장되는 체험 화면입니다."}
         </div>
       )}
-      {cloud && serverRole === "owner" && role === "owner" && <><OwnerConsole /><ExerciseManager scope="branch" /></>}
+      {cloud && serverRole === "owner" && role === "owner" && <><OwnerConsole /><AiOps /><ExerciseManager scope="branch" /></>}
       {cloudMe ? (
         <>
           {role === "member" && <CloudMemberPanel />}

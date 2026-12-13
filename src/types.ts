@@ -24,6 +24,8 @@ export interface ExerciseItem {
   repsPerCycle?: number;
   custom?: boolean; // 관리자·사장님이 등록한 영상 운동
   customId?: string;
+  startSec?: number; // 영상 구간 (초)
+  endSec?: number | null;
   scope?: string;
 }
 

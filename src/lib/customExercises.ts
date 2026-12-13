@@ -38,6 +38,8 @@ export interface CustomRow {
   rep_ms: number;
   difficulty: string;
   gear: string;
+  start_sec: number;
+  end_sec: number | null;
   created_at: string;
 }
 
@@ -59,6 +61,8 @@ function toItem(r: CustomRow): ExerciseItem {
     cue: r.cue || "영상 속 동작을 천천히 따라 하세요. 통증이 있으면 바로 중단하세요.",
     custom: true,
     customId: r.id,
+    startSec: r.start_sec || 0,
+    endSec: r.end_sec,
     scope: r.scope
   };
 }
@@ -76,4 +80,22 @@ export async function fetchCustomExercises(): Promise<CustomRow[]> {
   const { data, error } = await supabase.from("custom_exercises").select("*").order("created_at", { ascending: false });
   if (error) return [];
   return (data || []) as CustomRow[];
+}
+
+// "1:05", "01:05", "1:02:03", "65" → 초 (빈 값은 null)
+export function parseTime(input: string): number | null | undefined {
+  const s = input.trim();
+  if (!s) return null;
+  if (!/^\d+(:\d{1,2}){0,2}$/.test(s)) return undefined; // 형식 오류
+  const parts = s.split(":").map(Number);
+  if (parts.slice(1).some((n) => n > 59)) return undefined;
+  return parts.reduce((a, n) => a * 60 + n, 0);
+}
+
+export const fmtSec = (n: number) => `${Math.floor(n / 60)}:${String(n % 60).padStart(2, "0")}`;
+
+// 앱 안에서 재생할 영상 주소 (구간이 있으면 그 구간만)
+export function embedSrc(id: string, start = 0, end?: number | null) {
+  const clip = (start > 0 ? `&start=${start}` : "") + (end ? `&end=${end}` : "");
+  return `https://www.youtube-nocookie.com/embed/${id}?rel=0&playsinline=1&autoplay=1&mute=1&modestbranding=1${clip}${end ? "" : `&loop=1&playlist=${id}`}`;
 }
