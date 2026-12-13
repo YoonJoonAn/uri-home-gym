@@ -12,20 +12,27 @@ import AdminView from "./components/AdminView.jsx";
 import MfaGate from "./components/MfaGate.jsx";
 import { ROLE_LABEL } from "./lib/supabase.js";
 
-const TABS = [
-  ["workout", "🏋️ 오늘의 운동"],
-  ["stats", "📊 통계"],
-  ["food", "🥗 식단"],
-  ["account", "📋 내 상태"],
-  ["info", "ℹ️ 사이트 정보"],
-  ["gym", "🏢 지점·운영"],
-  ["profile", "👤 프로필"]
+// [id, 아이콘, 이름] — 자주 쓰는 5개는 항상 표시하고, 나머지는 "더보기"에 모읍니다.
+const PRIMARY = [
+  ["workout", "🏋️", "오늘의 운동"],
+  ["stats", "📊", "통계"],
+  ["food", "🥗", "식단"],
+  ["account", "📋", "내 상태"],
+  ["gym", "🏢", "지점·운영"]
 ];
-const ADMIN_TAB = ["admin", "🛡️ 관리자"];
+const MORE = [
+  ["info", "ℹ️", "사이트 정보"],
+  ["profile", "👤", "프로필"]
+];
+const ADMIN_TAB = ["admin", "🛡️", "관리자"];
 
 export default function App() {
   const { toastState, gateOpen, me, mfaPending, refreshAal, auth, setGateOpen, aal } = useApp();
   const [view, setView] = useState("workout");
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreItems = me?.role === "admin" ? [ADMIN_TAB, ...MORE] : MORE;
+  const moreActive = moreItems.some(([id]) => id === view);
+  const go = (id) => { setView(id); setMoreOpen(false); };
 
   // 관리자·사장님·알바: Google OTP 인증 전에는 앱을 사용할 수 없음
   if (mfaPending) {
@@ -49,15 +56,31 @@ export default function App() {
       {gateOpen && <AuthGate />}
       <div className="container">
         <div className="main-nav">
+          <span className="brand">🏋️ 우리집 헬린이</span>
           <div className="nav-tabs">
-            {(me?.role === "admin" ? [...TABS, ADMIN_TAB] : TABS).map(([id, label]) => (
-              <button key={id} className={"nav-btn" + (view === id ? " active" : "")} onClick={() => setView(id)}>
-                {label}
+            {PRIMARY.map(([id, icon, label]) => (
+              <button key={id} className={"nav-btn" + (view === id ? " active" : "")} onClick={() => go(id)}>
+                <span className="ni">{icon}</span><span className="nl">{label}</span>
               </button>
             ))}
+            <div className="more-wrap">
+              <button className={"nav-btn" + (moreActive ? " active" : "")} aria-expanded={moreOpen} onClick={() => setMoreOpen((o) => !o)}>
+                <span className="ni">⋯</span><span className="nl">더보기</span>
+              </button>
+              {moreOpen && (
+                <>
+                  <div className="menu-backdrop" onClick={() => setMoreOpen(false)} />
+                  <div className="menu-pop more-pop" role="menu">
+                    {moreItems.map(([id, icon, label]) => (
+                      <button key={id} role="menuitem" className={view === id ? "on" : ""} onClick={() => go(id)}>{icon} {label}</button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
           </div>
-          <button className="auth-pill" onClick={() => setView("profile")}>
-            {me ? `👤 ${me.nickname}님${me.role === "admin" ? " (관리자)" : me.role === "owner" ? " (사장님)" : " (보안 로그인)"}` : "🔒 로그인 / 회원가입"}
+          <button className="auth-pill" onClick={() => go("profile")}>
+            {me ? `👤 ${me.nickname}님${me.role === "admin" ? " (관리자)" : me.role === "owner" ? " (사장님)" : ""}` : "🔒 로그인 / 회원가입"}
           </button>
         </div>
 

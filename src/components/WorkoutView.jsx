@@ -2,6 +2,7 @@ import { useEffect, useReducer, useRef, useState } from "react";
 import { useApp } from "../AppContext.jsx";
 import { CATEGORIES, DAY_NAMES } from "../data/exercises.js";
 import { createPlayer, isActiveMode, TODAY_DAY } from "../lib/player.js";
+import ScrollRow from "./ScrollRow.jsx";
 import { getRecommendedWeightText, localDateStr, makeLog } from "../lib/db.js";
 
 function usePlayer() {
@@ -28,6 +29,29 @@ function usePlayer() {
   if (!ref.current) ref.current = createPlayer(() => ({ ...depsRef.current, video: videoRef.current }), force);
   useEffect(() => () => ref.current.dispose(), []);
   return { P: ref.current, videoRef };
+}
+
+// 랜덤 연습 메뉴: 흩어져 있던 랜덤 버튼들을 하나로 묶음
+function RandomMenu({ P }) {
+  const [open, setOpen] = useState(false);
+  const run = (fn) => { setOpen(false); fn(); };
+  return (
+    <div className="menu-wrap">
+      <button type="button" className="btn-secondary menu-trigger" aria-expanded={open} onClick={() => setOpen((o) => !o)}>🎲 랜덤 연습 <span className="caret">▾</span></button>
+      {open && (
+        <>
+          <div className="menu-backdrop" onClick={() => setOpen(false)} />
+          <div className="menu-pop" role="menu">
+            <button role="menuitem" onClick={() => run(() => P.reroll())}>🎲 오늘 5개 다시 뽑기</button>
+            <button role="menuitem" onClick={() => run(() => P.startDifficulty("쉬움"))}>🟢 쉬움 랜덤 5개</button>
+            <button role="menuitem" onClick={() => run(() => P.startDifficulty("보통"))}>🟡 보통 랜덤 5개</button>
+            <button role="menuitem" onClick={() => run(() => P.startDifficulty("어려움"))}>🔴 어려움 랜덤 5개</button>
+            <button role="menuitem" onClick={() => run(() => P.startAll10())}>🏆 주5일 랜덤 10개</button>
+          </div>
+        </>
+      )}
+    </div>
+  );
 }
 
 export default function WorkoutView({ active }) {
@@ -108,13 +132,12 @@ export default function WorkoutView({ active }) {
             <button className={"env-btn" + (!gym ? " active" : "")} onClick={() => update((d) => { d.envMode = "home"; })}>🏠 홈트</button>
             <button className={"env-btn" + (gym ? " active" : "")} onClick={() => update((d) => { d.envMode = "gym"; })}>🏢 헬스장</button>
           </div>
-          <button className="btn-primary" onClick={() => P.startFull()}>▶ 전체 진행 시작</button>
-          <button className="btn-amber" onClick={() => P.startAll10()}>🏆 주5일 랜덤 10개</button>
-          <button className="btn-secondary" onClick={() => P.toggleSound()}>{S.soundEnabled ? "🔊 알림음 켜짐" : "🔇 알림음 꺼짐"}</button>
+          <RandomMenu P={P} />
+          <button className="btn-secondary icon-btn" title={S.soundEnabled ? "알림음 켜짐 (누르면 끔)" : "알림음 꺼짐 (누르면 켬)"} aria-label="알림음 켜고 끄기" onClick={() => P.toggleSound()}>{S.soundEnabled ? "🔊" : "🔇"}</button>
         </div>
       </header>
 
-      <nav className="category-tabs" aria-label="요일 및 부위별 카테고리">
+      <ScrollRow className="category-tabs" label="요일 및 부위별 카테고리" activeKey={S.activeCatId}>
         {CATEGORIES.map((c) => {
           const isToday = c.id === S.todayCatId;
           const doneCount = c.items.filter((it) => S.completedIds.has(it.id)).length;
@@ -130,14 +153,7 @@ export default function WorkoutView({ active }) {
             </button>
           );
         })}
-      </nav>
-
-      <div className="diff-bar">
-        <button className="diff-btn reroll" onClick={() => P.reroll()}>🎲 오늘 5개 다시 뽑기</button>
-        <button className="diff-btn easy" onClick={() => P.startDifficulty("쉬움")}>🟢 쉬움 랜덤 5개 진행</button>
-        <button className="diff-btn mid" onClick={() => P.startDifficulty("보통")}>🟡 보통 랜덤 5개 진행</button>
-        <button className="diff-btn hard" onClick={() => P.startDifficulty("어려움")}>🔴 어려움 랜덤 5개 진행</button>
-      </div>
+      </ScrollRow>
 
       <div className="layout">
         <section className="player-card">
