@@ -84,7 +84,10 @@ export default function ProfileView() {
                 {cloud ? <>권한: <strong>{ROLE_LABEL[u.role]}</strong></> : <>최근 암호 변경일: <strong>{u.passUpdatedAt || "오늘"}</strong> (1달에 1회 변경 권장)</>}
               </>
             ) : (
-              <>현재 <strong>튜토리얼(비회원)</strong> 모드입니다. 로그인하시면 회원정보와 암호 관리를 이용하실 수 있습니다.</>
+              <>
+                현재 <strong>튜토리얼(비회원)</strong> 모드입니다. 로그인하시면 회원정보와 암호 관리를 이용하실 수 있습니다.<br />
+                <button type="button" className="btn-primary" style={{ marginTop: 8 }} onClick={() => setGateOpen(true)}>🔐 로그인 / 회원가입</button>
+              </>
             )}
           </div>
           <form className="form-grid" onSubmit={changePass}>

@@ -1,84 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
-import type { Gender } from "../types";
 import { useApp } from "../AppContext";
 import InbodyCard from "./InbodyCard";
 import { CATEGORIES, DUMBBELL_MAX_OPTIONS, DUMBBELL_PREFIX, HOME_EQUIP_OPTIONS } from "../data/exercises";
-import { dumbbellMax, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db";
-
-function AuthCard() {
-  const { db, update, toast, me, cloud, auth, setGateOpen } = useApp();
-  const [tab, setTab] = useState("login");
-  const [f, setF] = useState({ nick: "", pass: "", email: "", birth: "", gender: "M", lNick: "", lPass: "" });
-  const set = (k: string) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
-  const u = me;
-
-  async function signup(e: FormEvent) {
-    e.preventDefault();
-    const nickname = f.nick.trim();
-    const passHash = await sha256(nickname + ":" + f.pass);
-    update((d) => {
-      d.users[nickname] = { nickname, passHash, email: f.email.trim(), birth: f.birth, gender: f.gender };
-      d.currentUser = nickname;
-      d.body.gender = f.gender as Gender;
-    });
-    toast("보안 회원가입 및 로그인이 완료되었습니다!");
-  }
-
-  async function login(e: FormEvent) {
-    e.preventDefault();
-    const nickname = f.lNick.trim();
-    const user = db.users[nickname];
-    if (!user) return toast("등록되지 않은 닉네임입니다.");
-    if ((await sha256(nickname + ":" + f.lPass)) !== user.passHash) return toast("암호가 일치하지 않습니다.");
-    update((d) => { d.currentUser = nickname; });
-    toast(`${nickname}님 환영합니다!`);
-  }
-
-  return (
-    <div className="panel-card">
-      <h2 style={{ fontSize: "1rem", marginBottom: 8 }}>🔐 회원가입 · 로그인 <small className="sub">{cloud ? "(보안 서버 인증)" : "(SHA-256 암호화 로컬 DB)"}</small></h2>
-      <p style={{ fontSize: "0.78rem", color: "var(--muted)", marginBottom: 12 }}>
-        {cloud ? "계정 정보는 보안 인증 서버(Supabase)에서 관리되며 비밀번호는 암호화되어 저장됩니다." : "개인정보 보호를 위해 비밀번호는 브라우저 Web Crypto SHA-256으로 단방향 해시 암호화되어 내 기기에만 저장됩니다."}
-      </p>
-      {u ? (
-        <div className="stat-box" style={{ marginBottom: 12 }}>
-          <div style={{ fontSize: "0.84rem", lineHeight: 1.6 }}>
-            닉네임: <strong>{u.nickname}</strong> ({u.gender === "M" ? "남성" : "여성"})<br />
-            이메일: {maskEmail(u.email)} · {cloud ? "서버 인증" : "암호: SHA-256 해시 보호됨"}
-          </div>
-          <button className="btn-secondary" style={{ marginTop: 8 }} onClick={async () => { if (cloud) { await auth.signOut(); setGateOpen(true); } else { update((d) => { d.currentUser = null; }); } toast("로그아웃되었습니다."); }}>로그아웃</button>
-        </div>
-      ) : cloud ? (
-        <button className="btn-primary" onClick={() => setGateOpen(true)}>🔐 로그인 / 회원가입 하기</button>
-      ) : (
-        <div>
-          <div className="ctrl-group" style={{ marginBottom: 10 }}>
-            <button className={tab === "login" ? "btn-primary" : "btn-secondary"} onClick={() => setTab("login")}>로그인</button>
-            <button className={tab === "signup" ? "btn-primary" : "btn-secondary"} onClick={() => setTab("signup")}>회원가입</button>
-          </div>
-          {tab === "login" ? (
-            <form className="form-grid" onSubmit={login}>
-              <label className="form-field full">닉네임<input type="text" required placeholder="닉네임 입력" value={f.lNick} onChange={set("lNick")} /></label>
-              <label className="form-field full">암호<input type="password" required placeholder="암호 입력" value={f.lPass} onChange={set("lPass")} /></label>
-              <button type="submit" className="btn-primary full-btn">로그인하기</button>
-            </form>
-          ) : (
-            <form className="form-grid" onSubmit={signup}>
-              <label className="form-field">닉네임<input type="text" required placeholder="예: 헬린이왕" value={f.nick} onChange={set("nick")} /></label>
-              <label className="form-field">암호<input type="password" required minLength={4} placeholder="4자 이상" value={f.pass} onChange={set("pass")} /></label>
-              <label className="form-field full">이메일<input type="email" required placeholder="example@email.com" value={f.email} onChange={set("email")} /></label>
-              <label className="form-field">생년월일<input type="date" required value={f.birth} onChange={set("birth")} /></label>
-              <label className="form-field">성별
-                <select value={f.gender} onChange={set("gender")}><option value="M">남성</option><option value="F">여성</option></select>
-              </label>
-              <button type="submit" className="btn-primary full-btn">암호화 회원가입 &amp; 저장</button>
-            </form>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
+import { dumbbellMax, getRecommendedWeightText } from "../lib/db";
 
 function BodyCard() {
   const { db, update, toast } = useApp();
@@ -202,10 +126,7 @@ function EquipCards() {
 export default function AccountView() {
   return (
     <div className="view-section active">
-      <div className="grid-2">
-        <AuthCard />
-        <BodyCard />
-      </div>
+      <BodyCard />
       <InbodyCard />
       <EquipCards />
     </div>
