@@ -810,3 +810,7 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 .install-banner-x { background: transparent; color: var(--muted); font-size: 1rem; padding: 4px 8px; }
 .install-banner-btn { width: 100%; margin-top: 10px; padding: 9px; font-size: 0.86rem; }
 .install-banner-link { background: transparent; color: var(--muted); font-size: 0.76rem; text-decoration: underline; margin-top: 8px; padding: 4px 0; }
+
+/* Google OTP 인증 화면: 가운데 정렬 */
+.mfa-center { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding-bottom: 40px; }
+.mfa-box { width: 100%; max-width: 460px; display: flex; flex-direction: column; align-items: center; }

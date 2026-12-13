@@ -39,11 +39,11 @@ export default function App() {
   if (mfaPending) {
     return (
       <>
-        <div className="container" style={{ display: "flex", justifyContent: "center", paddingTop: 40 }}>
+        <div className="container mfa-center">
           {aal === null ? <div className="panel-card">인증 상태 확인 중…</div> : (
-            <div>
+            <div className="mfa-box">
               <MfaGate role={ROLE_LABEL[me.role]} onVerified={refreshAal} />
-              <button className="btn-secondary" style={{ marginTop: 10 }} onClick={async () => { await auth.signOut(); setGateOpen(true); }}>로그아웃</button>
+              <button className="btn-secondary" style={{ marginTop: 12 }} onClick={async () => { await auth.signOut(); setGateOpen(true); }}>로그아웃</button>
             </div>
           )}
         </div>

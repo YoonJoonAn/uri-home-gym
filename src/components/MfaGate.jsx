@@ -54,15 +54,15 @@ export default function MfaGate({ onVerified, role }) {
 
   if (stage === "loading") return <div className="panel-card">MFA 상태를 확인하는 중…</div>;
   return (
-    <div className="panel-card" style={{ maxWidth: 460 }}>
-      <h2 style={{ fontSize: "1rem", marginBottom: 8 }}>🛡️ Google OTP 2단계 인증 (필수)</h2>
+    <div className="panel-card" style={{ width: "100%", maxWidth: 460, textAlign: "center" }}>
+      <h2 style={{ fontSize: "1.05rem", marginBottom: 8 }}>🛡️ Google OTP 2단계 인증 (필수)</h2>
       {stage === "enroll" ? (
         <>
           <p style={{ fontSize: "0.82rem", color: "var(--muted)", marginBottom: 10 }}>
             {role ? `${role} 계정은` : "이 계정은"} Google OTP(Google Authenticator 등)로 2단계 인증을 한 번 등록해야 합니다.
             아래 QR 코드를 앱으로 스캔한 뒤 표시되는 6자리 코드를 입력하세요.
           </p>
-          {qr && <img src={qr} alt="MFA QR 코드" style={{ width: 180, height: 180, background: "#fff", borderRadius: 8, padding: 6 }} />}
+          {qr && <img src={qr} alt="MFA QR 코드" style={{ display: "block", margin: "0 auto", width: 180, height: 180, background: "#fff", borderRadius: 8, padding: 6 }} />}
           <p style={{ fontSize: "0.72rem", color: "var(--muted)", margin: "8px 0", wordBreak: "break-all" }}>QR 이 안 되면 키 직접 입력: <code>{secret}</code></p>
         </>
       ) : (
