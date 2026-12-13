@@ -33,15 +33,24 @@ export default function MfaGate({ onVerified, role }) {
 
   useEffect(() => { init(); }, [init]);
 
-  async function verify(e) {
-    e.preventDefault();
+  const submit = useCallback(async (c) => {
+    if (busy || !factorId || c.length !== 6) return;
     setBusy(true);
-    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: code.trim() });
+    const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId, code: c });
     setBusy(false);
     if (error) { setCode(""); return toast("인증 코드가 올바르지 않습니다."); }
     toast("2단계 인증 완료");
     onVerified();
+  }, [busy, factorId, onVerified, toast]);
+
+  // 숫자만 허용하고, 6자리가 채워지는 즉시 자동으로 확인합니다.
+  function onCodeChange(e) {
+    const v = e.target.value.replace(/\D/g, "").slice(0, 6);
+    setCode(v);
+    if (v.length === 6) submit(v);
   }
+
+  function verify(e) { e.preventDefault(); submit(code.trim()); }
 
   if (stage === "loading") return <div className="panel-card">MFA 상태를 확인하는 중…</div>;
   return (
@@ -60,8 +69,8 @@ export default function MfaGate({ onVerified, role }) {
         <p style={{ fontSize: "0.82rem", color: "var(--muted)", marginBottom: 10 }}>Google OTP 앱에 표시된 6자리 코드를 입력하세요. (30초마다 바뀝니다)</p>
       )}
       <form onSubmit={verify} style={{ display: "flex", gap: 6 }}>
-        <input inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required placeholder="6자리 코드" value={code} onChange={(e) => setCode(e.target.value)} style={{ flex: 1 }} />
-        <button className="btn-primary" disabled={busy}>확인</button>
+        <input className="otp-input" inputMode="numeric" autoComplete="one-time-code" autoFocus pattern="[0-9]{6}" maxLength={6} required placeholder="6자리 코드" value={code} onChange={onCodeChange} disabled={busy} style={{ flex: 1 }} />
+        <button className="btn-primary" disabled={busy || code.length !== 6}>{busy ? "확인 중…" : "확인"}</button>
       </form>
     </div>
   );

@@ -38,6 +38,55 @@ export function BirthPicker({ value, onChange }) {
   );
 }
 
+const LAST_DOMAIN_KEY = "homet_last_email_domain";
+
+function parseEmail(value) {
+  const [id = "", dom = ""] = (value || "").split("@");
+  if (!dom) {
+    let last = DOMAINS[0];
+    try { const s = localStorage.getItem(LAST_DOMAIN_KEY); if (s && DOMAINS.includes(s)) last = s; } catch (_) {}
+    return { id, sel: last, custom: "" };
+  }
+  return DOMAINS.includes(dom) ? { id, sel: dom, custom: "" } : { id, sel: "custom", custom: dom };
+}
+
+// 이메일 아이디 + @ + 도메인 선택(직접 입력 가능). onChange 로 완성된 이메일 문자열을 돌려줍니다.
+export function EmailField({ value, onChange, autoComplete = "username" }) {
+  const [st, setSt] = useState(() => parseEmail(value));
+  const emit = (n) => {
+    const dom = n.sel === "custom" ? n.custom.trim() : n.sel;
+    onChange(n.id.trim() && dom ? `${n.id.trim()}@${dom}` : "");
+  };
+  const apply = (n) => { setSt(n); emit(n); };
+  const onId = (v) => {
+    if (v.includes("@")) { // 전체 이메일을 붙여넣은 경우 자동 분리
+      const [a, ...r] = v.split("@");
+      const dom = r.join("@").trim().toLowerCase();
+      return apply(DOMAINS.includes(dom) ? { id: a, sel: dom, custom: "" } : { id: a, sel: "custom", custom: dom });
+    }
+    apply({ ...st, id: v });
+  };
+  const onSel = (s) => {
+    if (s !== "custom") { try { localStorage.setItem(LAST_DOMAIN_KEY, s); } catch (_) {} }
+    apply({ ...st, sel: s });
+  };
+  return (
+    <div className="email-field">
+      <div className="email-row">
+        <input type="text" required autoComplete={autoComplete} autoCapitalize="none" spellCheck={false} placeholder="이메일 아이디" value={st.id} onChange={(e) => onId(e.target.value)} />
+        <span className="email-at">@</span>
+        <select aria-label="이메일 도메인" value={st.sel} onChange={(e) => onSel(e.target.value)}>
+          {DOMAINS.map((dm) => <option key={dm} value={dm}>{dm}</option>)}
+          <option value="custom">직접 입력</option>
+        </select>
+      </div>
+      {st.sel === "custom" && (
+        <input type="text" required autoCapitalize="none" spellCheck={false} placeholder="@ 뒤 주소 직접 입력 (예: company.co.kr)" value={st.custom} onChange={(e) => apply({ ...st, custom: e.target.value })} />
+      )}
+    </div>
+  );
+}
+
 export default function AuthGate() {
   const { db, update, toast, setGateOpen, cloud, auth } = useApp();
   const [tab, setTab] = useState("login");
@@ -48,9 +97,6 @@ export default function AuthGate() {
   const [nick, setNick] = useState("");
   const [pass, setPass] = useState("");
   const [showPass, setShowPass] = useState(false);
-  const [emailId, setEmailId] = useState("");
-  const [domainSel, setDomainSel] = useState("custom");
-  const [domainCustom, setDomainCustom] = useState("");
   const [birth, setBirth] = useState("1995-01-01");
   const [gender, setGender] = useState("M");
 
@@ -66,6 +112,7 @@ export default function AuthGate() {
   async function onLogin(e) {
     e.preventDefault();
     if (cloud) {
+      if (!loginNick.trim()) return toast("이메일을 입력해 주세요.");
       setBusy(true);
       const { error } = await auth.signIn(loginNick.trim(), loginPass);
       setBusy(false);
@@ -89,6 +136,7 @@ export default function AuthGate() {
       if (!checkPasswordRules(pass, nickname).valid) return toast("암호 보안 규정을 모두 충족해 주세요 (8자 이상·영문·숫자·특수문자·연속문자 제외).");
       setBusy(true);
       if (!(await auth.nicknameAvailable(nickname))) { setBusy(false); return toast("이미 사용 중인 닉네임입니다."); }
+      if (!cloudEmail.trim()) { setBusy(false); return toast("이메일을 입력해 주세요."); }
       const { data, error } = await auth.signUp({ email: cloudEmail.trim(), password: pass, nickname, gender, birth });
       setBusy(false);
       if (error) return toast(error.message.includes("already") ? "이미 가입된 이메일입니다." : "가입 실패: " + error.message);
@@ -98,8 +146,8 @@ export default function AuthGate() {
     if (!checkPasswordRules(pass, nickname).valid) {
       return toast("암호 보안 규정을 모두 충족해 주세요 (8자 이상·영문·숫자·특수문자·연속문자 제외).");
     }
-    const domain = domainSel === "custom" ? domainCustom.trim() : domainSel;
-    const email = `${emailId.trim()}@${domain || "gmail.com"}`;
+    const email = cloudEmail.trim();
+    if (!email) return toast("이메일을 입력해 주세요.");
     const passHash = await sha256(nickname + ":" + pass);
     update((d) => {
       d.users[nickname] = { nickname, passHash, email, birth, gender, passUpdatedAt: localDateStr() };
@@ -125,7 +173,11 @@ export default function AuthGate() {
 
         {tab === "login" ? (
           <form className="form-grid" onSubmit={onLogin}>
-            <label className="form-field full">{cloud ? "이메일" : "닉네임"}<input type={cloud ? "email" : "text"} required placeholder={cloud ? "이메일 입력" : "닉네임 입력"} value={loginNick} onChange={(e) => setLoginNick(e.target.value)} /></label>
+            {cloud ? (
+              <div className="form-field full"><span>이메일</span><EmailField value={loginNick} onChange={setLoginNick} /></div>
+            ) : (
+              <label className="form-field full">닉네임<input type="text" required placeholder="닉네임 입력" value={loginNick} onChange={(e) => setLoginNick(e.target.value)} /></label>
+            )}
             <label className="form-field full">암호<input type="password" required placeholder="암호 입력" value={loginPass} onChange={(e) => setLoginPass(e.target.value)} /></label>
             <button type="submit" className="btn-primary full-btn" disabled={busy}>보안 로그인</button>
           </form>
@@ -144,24 +196,10 @@ export default function AuthGate() {
                 ))}
               </div>
             </div>
-            {cloud ? (
-              <label className="form-field">이메일 (로그인 아이디 · 인증 메일이 발송됩니다)<input type="email" required placeholder="example@email.com" value={cloudEmail} onChange={(e) => setCloudEmail(e.target.value)} /></label>
-            ) : (
-              <div className="form-field">
-                <span>이메일</span>
-                <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", gap: 6, alignItems: "center" }}>
-                  <input type="text" required placeholder="아이디" value={emailId} onChange={(e) => setEmailId(e.target.value)} />
-                  <span style={{ color: "#f1f5f9", fontWeight: 700 }}>@</span>
-                  <select value={domainSel} onChange={(e) => setDomainSel(e.target.value)}>
-                    <option value="custom">직접 입력</option>
-                    {DOMAINS.map((dm) => <option key={dm} value={dm}>{dm}</option>)}
-                  </select>
-                </div>
-                {domainSel === "custom" && (
-                  <input type="text" placeholder="이메일 @ 뒤 직접 입력 (예: naver.com)" style={{ marginTop: 4 }} value={domainCustom} onChange={(e) => setDomainCustom(e.target.value)} />
-                )}
-              </div>
-            )}
+            <div className="form-field">
+              <span>{cloud ? "이메일 (로그인 아이디 · 인증 메일이 발송됩니다)" : "이메일"}</span>
+              <EmailField value={cloudEmail} onChange={setCloudEmail} autoComplete="email" />
+            </div>
             <div className="form-field">
               <span>생년월일 (년·월·일 또는 달력 아이콘 클릭)</span>
               <BirthPicker value={birth} onChange={setBirth} />
