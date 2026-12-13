@@ -1,0 +1,56 @@
+import { useState } from "react";
+import { useApp } from "./AppContext.jsx";
+import AuthGate from "./components/AuthGate.jsx";
+import WorkoutView from "./components/WorkoutView.jsx";
+import StatsView from "./components/StatsView.jsx";
+import FoodView from "./components/FoodView.jsx";
+import AccountView from "./components/AccountView.jsx";
+import ProfileView from "./components/ProfileView.jsx";
+import GymAdminView from "./components/GymAdminView.jsx";
+import InfoView from "./components/InfoView.jsx";
+
+const TABS = [
+  ["workout", "🏋️ 오늘의 운동"],
+  ["stats", "📊 통계"],
+  ["food", "🥗 식단"],
+  ["account", "📋 내 상태"],
+  ["info", "ℹ️ 사이트 정보"],
+  ["gym", "🏢 지점·운영"],
+  ["profile", "👤 프로필"]
+];
+
+export default function App() {
+  const { db, toastState, gateOpen } = useApp();
+  const [view, setView] = useState("workout");
+  const loggedIn = !!(db.currentUser && db.users[db.currentUser]);
+
+  return (
+    <>
+      {gateOpen && <AuthGate />}
+      <div className="container">
+        <div className="main-nav">
+          <div className="nav-tabs">
+            {TABS.map(([id, label]) => (
+              <button key={id} className={"nav-btn" + (view === id ? " active" : "")} onClick={() => setView(id)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <button className="auth-pill" onClick={() => setView("profile")}>
+            {loggedIn ? `👤 ${db.users[db.currentUser].nickname}님 (보안 로그인)` : "🔒 로그인 / 회원가입"}
+          </button>
+        </div>
+
+        {/* 운동 화면은 타이머가 계속 돌도록 항상 마운트해 둡니다 */}
+        <WorkoutView active={view === "workout"} />
+        {view === "stats" && <StatsView />}
+        {view === "food" && <FoodView />}
+        {view === "account" && <AccountView />}
+        {view === "info" && <InfoView />}
+        {view === "gym" && <GymAdminView />}
+        {view === "profile" && <ProfileView />}
+      </div>
+      <div className={"toast" + (toastState.show ? " show" : "")}>{toastState.msg}</div>
+    </>
+  );
+}

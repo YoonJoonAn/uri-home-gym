@@ -1,16 +1,25 @@
 # 🏋️ 우리집 헬린이 · 홈트 & 헬스장 통합 루틴
 
-20261208 1·2차 기획서가 반영된 **홈트레이닝 & 헬스장 운영 통합 웹앱**입니다.
+React(Vite)로 만든 홈트레이닝 & 헬스장 운영 통합 웹앱입니다.
+(이전 바닐라 JS 버전은 `legacy/` 폴더에 보관되어 있습니다.)
+
+## 개발
+```bash
+npm install
+npm run dev      # http://localhost:5173
+npm run build    # dist/ 생성
+```
 
 ## 폴더 구조
-- `index.html`: 메인 화면
-- `style.css`: 다크 테마 & 모바일 반응형 스타일
-- `app.js`: 요일별 운동 루틴, 보안 로그인(SHA-256), 인바디 추천, 통계, 식단, 지점·운영(사장님/알바/회원) 로직
-- `assets/clips/`: 6단계 전신 교정 스트레칭 영상 (MP4)
-- `assets/images/`: 가슴·등·어깨 시범 사진
+- `src/data/exercises.js` : 운동 9개 카테고리 87종, 기본 헬스장 기구 데이터
+- `src/lib/db.js` : localStorage DB(`homet_platform_db_v2`), SHA-256, 비밀번호 정책, 통계/마크다운 계산
+- `src/lib/player.js` : 운동 타이머 엔진 (미리보기·휴식·반복 카운트)
+- `src/components/` : 화면별 컴포넌트 (운동·통계·식단·내 상태·프로필·지점운영·사이트정보)
+- `public/assets/` : 스트레칭 영상(MP4), 시범 사진
 
-## GitHub Pages로 1분 만에 외부 접속 주소 만들기
-1. GitHub에 새 저장소(Repository)를 생성합니다. (예: `uri-home-gym`)
-2. 이 폴더 안의 모든 파일(`index.html`, `style.css`, `app.js`, `assets/`, `README.md`)을 업로드(Push)합니다.
-3. 저장소 상단 **Settings → Pages → Build and deployment**에서 Source를 `Deploy from a branch`, Branch를 `main / (root)`로 선택하고 **Save**를 누릅니다.
-4. 약 1분 뒤 생성되는 `https://내아이디.github.io/uri-home-gym/` 주소로 PC와 스마트폰 어디서든 접속할 수 있습니다.
+## GitHub Pages 배포 (자동)
+1. 저장소 **Settings → Pages → Build and deployment → Source** 를 **GitHub Actions** 로 선택합니다.
+2. `main` 에 push 하면 `.github/workflows/deploy.yml` 이 빌드·배포합니다.
+3. `https://yoonjoonan.github.io/uri-home-gym/` 에서 확인합니다.
+
+> 주의: 현재 데이터는 각 사용자 브라우저의 localStorage 에만 저장됩니다. (서버 없음)
