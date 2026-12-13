@@ -214,7 +214,7 @@ export default function WorkoutView({ active }: { active?: boolean }) {
                 <>
                   <div className="gif-top-meta">
                     <span className="gear-badge">
-                      {gym ? `🏢 ${st.gymNo} · ${st.difficulty}` : `🏠 ${getRecommendedWeightText(st, b)} · ${st.difficulty}`}
+                      {gym ? `🏢 ${st.gymNo} · ${st.difficulty}` : `🏠 ${getRecommendedWeightText(st, b, db.homeEquip)} · ${st.difficulty}`}
                     </span>
                   </div>
                   <div className="gif-frame-wrap">
@@ -349,7 +349,7 @@ export default function WorkoutView({ active }: { active?: boolean }) {
                   </div>
                   <div className="stage-meta">
                     <span className="stage-reps">{it.reps}{unit(it)}</span>
-                    {gym ? <span className="gym-num-tag">{it.gymNo}</span> : <span className="stage-gear-tag">{getRecommendedWeightText(it, b)}</span>}
+                    {gym ? <span className="gym-num-tag">{it.gymNo}</span> : <span className="stage-gear-tag">{getRecommendedWeightText(it, b, db.homeEquip)}</span>}
                   </div>
                 </button>
               );

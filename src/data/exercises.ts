@@ -172,10 +172,12 @@ export const CATEGORIES: Category[] = [
       }
     ];
 
+// 조절식(원판 조합) 덤벨은 "최대 무게"만 고르면 그 이하는 원판을 빼서 만들 수 있다고 보고 추천합니다.
+export const DUMBBELL_MAX_OPTIONS = [5, 10, 15, 20, 25, 30, 40, 50];
+export const DUMBBELL_PREFIX = "조절식 덤벨 최대 ";
 export const HOME_EQUIP_OPTIONS = [
-      "미니덤벨 10kg", "미니덤벨 20kg", "미니덤벨 30kg",
-      "폼롤러", "요가 매트", "저항 밴드", "푸쉬업바", "문틀 철봉"
-    ];
+  "폼롤러", "요가 매트", "저항 밴드", "푸쉬업바", "문틀 철봉", "케틀벨", "짐볼", "운동 벤치", "요가 블록", "바벨", "줄넘기"
+];
 
 export const DEFAULT_GYM_MACHINES: GymMachine[] = [
       { no: "#01", name: "체스트 프레스 머신" },

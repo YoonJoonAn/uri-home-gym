@@ -37,7 +37,7 @@ export function personalDefaults(): PersonalData {
   return {
     envMode: "home", // "home" | "gym"
     body: { gender: "M", height: 175, weight: 72, muscle: 32, level: 1 },
-    homeEquip: ["미니덤벨 10kg", "미니덤벨 20kg", "미니덤벨 30kg", "폼롤러", "요가 매트"],
+    homeEquip: ["조절식 덤벨 최대 30kg", "폼롤러", "요가 매트"],
     logs: [], // { cid, date, title, reps, kcal, muscleGainG }
     memos: [] // { cid, date, text }
   };
@@ -104,8 +104,18 @@ export function checkPasswordRules(pass: string, nickname = "") {
   return { lenOk, alphaOk, numOk, specOk, safeOk, valid: lenOk && alphaOk && numOk && specOk && safeOk };
 }
 
-// 인바디 기반 적정 무게
-export function getRecommendedWeightText(st: ExerciseItem, body: Body) {
+// 보유 조절식 덤벨의 최대 무게(kg). 없으면 0. (예전 "미니덤벨 10/20/30kg" 형식도 인식)
+export function dumbbellMax(equip: string[] | undefined) {
+  let max = 0;
+  for (const e of equip || []) {
+    const m = e.match(/(?:조절식 덤벨 최대|미니덤벨)\s*(\d+(?:\.\d+)?)\s*kg/);
+    if (m) max = Math.max(max, Number(m[1]));
+  }
+  return max;
+}
+
+// 인바디 기반 적정 무게 (보유 덤벨 최대 무게를 넘지 않게 조절)
+export function getRecommendedWeightText(st: ExerciseItem, body: Body, equip?: string[]) {
   const b = body;
   const baseFactor = (b.muscle / 32) * (b.gender === "M" ? 1 : 0.65) * Number(b.level || 1);
   if (st.gear.includes("맨몸") || st.gear.includes("폼롤러") || st.gear === "매트") return st.gear;
@@ -117,8 +127,10 @@ export function getRecommendedWeightText(st: ExerciseItem, body: Body) {
   } else {
     recKg = Math.min(20, Math.max(10, Math.round((10 * baseFactor) / 5) * 5));
   }
-  const snapped = recKg >= 25 ? 30 : recKg >= 15 ? 20 : 10;
-  return `추천 ${snapped}kg`;
+  if (!equip) return `추천 ${recKg}kg`;
+  const max = dumbbellMax(equip);
+  if (max <= 0) return "덤벨 없음 → 물병·가방으로 대체";
+  return recKg > max ? `추천 ${max}kg (보유 최대)` : `추천 ${recKg}kg`;
 }
 
 export function shuffleArray<T>(arr: T[]): T[] {

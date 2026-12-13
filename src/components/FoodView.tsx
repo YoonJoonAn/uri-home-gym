@@ -1,58 +1,90 @@
 import { useState, type ReactNode } from "react";
+import { calcDay, GOAL_LABEL, GOAL_TIPS, mealsFor, planOf, WEEK_ORDER, type Goal, type Meal } from "../data/diet";
 import { useApp } from "../AppContext";
 
 const Shop = ({ href, cls = "", children }: { href: string; cls?: string; children?: ReactNode }) => (
   <a className={"shop-link " + cls} href={href} target="_blank" rel="noopener noreferrer">{children}</a>
 );
 
+const DAY_KO = ["일", "월", "화", "수", "목", "금", "토"];
+
+function MealList({ title, items }: { title: string; items: Meal[] }) {
+  if (!items.length) return null;
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ fontSize: "0.84rem", fontWeight: 700, marginBottom: 6 }}>{title}</div>
+      <div className="stage-list">
+        {items.map((f) => (
+          <div className="stage-item" key={f.name}>
+            <div><div className="stage-name">{f.name}</div><div className="stage-desc">약 {f.kcal} kcal · 단백질 {f.protein}g</div></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export default function FoodView() {
   const { db } = useApp();
-  const [goal, setGoal] = useState("maintain");
+  const [goal, setGoal] = useState<Goal>("muscle");
+  const [day, setDay] = useState(new Date().getDay());
   const b = db.body;
-  // Mifflin-St Jeor BMR
-  const bmr = Math.round(10 * b.weight + 6.25 * b.height - 5 * 30 + (b.gender === "M" ? 5 : -161));
-  const tdee = Math.round(bmr * 1.45);
-  const targetKcal = goal === "muscle" ? tdee + 300 : goal === "diet" ? tdee - 350 : tdee;
-  const proteinG = Math.round(b.weight * (goal === "muscle" ? 1.8 : 1.5));
-  const carbsG = Math.round((targetKcal * 0.48) / 4);
-  const fatG = Math.round((targetKcal - proteinG * 4 - carbsG * 4) / 9);
-
-  const foods = goal === "diet"
-    ? [
-        { name: "닭가슴살 150g + 샐러드", info: "단백질 34g · 210 kcal", tag: "저칼로리 고단백" },
-        { name: "삶은 계란 3개 + 그릭요거트 100g", info: "단백질 28g · 280 kcal", tag: "간편 아침/간식" },
-        { name: "현미밥 150g + 연어구이 120g", info: "단백질 26g · 430 kcal", tag: "오메가3 보충" }
-      ]
-    : [
-        { name: "닭가슴살 200g + 고구마 200g", info: "단백질 46g · 480 kcal", tag: "근성장 대표 식단" },
-        { name: "프로틴 쉐이크 1스쿱 + 바나나 1개", info: "단백질 25g · 230 kcal", tag: "운동 직후 추천" },
-        { name: "소고기 우둔살 150g + 현미밥 210g", info: "단백질 38g · 540 kcal", tag: "근력·회복" }
-      ];
+  const plan = planOf(day);
+  const t = calcDay(b, plan, goal);
+  const m = mealsFor(plan);
+  const isToday = day === new Date().getDay();
 
   return (
     <div className="view-section active">
       <div className="grid-2">
         <div className="panel-card">
           <div className="routine-header">
-            <h2>🥗 내 신체·근육량 맞춤 음식 가이드</h2>
-            <select value={goal} onChange={(e) => setGoal(e.target.value)}>
-              <option value="muscle">근성장 · 벌크업</option>
-              <option value="diet">체지방 감량 · 다이어트</option>
-              <option value="maintain">체중 유지 · 건강</option>
+            <h2>🥗 요일별 맞춤 식단</h2>
+            <select value={goal} onChange={(e) => setGoal(e.target.value as Goal)} aria-label="식단 목표">
+              {(Object.keys(GOAL_LABEL) as Goal[]).map((g) => <option key={g} value={g}>{GOAL_LABEL[g]}</option>)}
             </select>
           </div>
-          <div className="stat-box" style={{ marginBottom: 12 }}>
-            <div className="stat-label">내 신체({b.height}cm · {b.weight}kg · 근육 {b.muscle}kg) 일일 권장 섭취량</div>
-            <div className="stat-val">{targetKcal} kcal</div>
-            <div className="stat-sub">단백질 <strong>{proteinG}g</strong> · 탄수화물 <strong>{carbsG}g</strong> · 지방 <strong>{Math.max(30, fatG)}g</strong></div>
+          <div style={{ display: "flex", gap: 4, margin: "8px 0 10px" }} role="tablist" aria-label="요일">
+            {WEEK_ORDER.map((d) => {
+              const p = planOf(d);
+              return (
+                <button key={d} role="tab" aria-selected={d === day} className="btn-secondary"
+                  style={{ flex: 1, padding: "8px 0", fontSize: "0.82rem", ...(d === day ? { outline: "2px solid var(--accent, #38bdf8)" } : {}), ...(p.level === "recovery" ? { opacity: 0.85 } : {}) }}
+                  onClick={() => setDay(d)}>
+                  {d === new Date().getDay() ? "★" : ""}{DAY_KO[d]}
+                </button>
+              );
+            })}
           </div>
-          <div className="stage-list">
-            {foods.map((f) => (
-              <div className="stage-item" key={f.name}>
-                <div><div className="stage-name">{f.name}</div><div className="stage-desc">{f.info}</div></div>
-                <span className="stage-reps">{f.tag}</span>
-              </div>
-            ))}
+          <div className="stat-box" style={{ marginBottom: 12 }}>
+            <div className="stat-label">
+              {DAY_KO[day]}요일{isToday ? " (오늘)" : ""} · {plan.focus} · <strong>{plan.levelLabel}</strong> — 내 신체({b.height}cm · {b.weight}kg)
+            </div>
+            <div className="stat-val">{t.kcal} kcal</div>
+            <div className="stat-sub">단백질 <strong>{t.protein}g</strong> · 탄수화물 <strong>{t.carbs}g</strong> · 지방 <strong>{t.fat}g</strong> · 물 약 <strong>{t.water}L</strong></div>
+          </div>
+          <ul style={{ margin: "0 0 4px", paddingLeft: 18, fontSize: "0.8rem", color: "#cbd5e1", lineHeight: 1.6 }}>
+            {plan.tips.map((x) => <li key={x}>{x}</li>)}
+            <li style={{ color: "var(--muted)" }}>{GOAL_TIPS[goal]}</li>
+          </ul>
+          <MealList title={plan.level === "hard" ? "🕐 운동 전 (1~2시간 전)" : ""} items={m.pre} />
+          <MealList title="🍚 식사 예시 (점심·저녁)" items={m.main} />
+          <MealList title={plan.level === "hard" ? "💪 운동 후 (2시간 안)" : ""} items={m.post} />
+          <MealList title="🥜 간식" items={m.snack} />
+          <p style={{ fontSize: "0.72rem", color: "var(--muted)", marginTop: 10, lineHeight: 1.5 }}>
+            수치는 일반적인 스포츠영양 권장 범위를 바탕으로 한 대략값입니다. 질환·임신·알레르기가 있거나 특별한 식이요법 중이라면 의사·영양사와 상담하세요.
+            {goal === "diet" && " 감량 시 하루 1,200kcal 미만으로 줄이지 마세요."}
+          </p>
+          <div style={{ marginTop: 10, overflowX: "auto" }}>
+            <div style={{ fontSize: "0.84rem", fontWeight: 700, marginBottom: 6 }}>📅 한 주 한눈에 (목표 열량 / 탄수화물)</div>
+            <table style={{ width: "100%", fontSize: "0.76rem", borderCollapse: "collapse", textAlign: "center" }}>
+              <thead><tr>{WEEK_ORDER.map((d) => <th key={d} style={{ padding: 4 }}>{DAY_KO[d]}</th>)}</tr></thead>
+              <tbody>
+                <tr>{WEEK_ORDER.map((d) => <td key={d} style={{ padding: 4, color: planOf(d).level === "recovery" ? "#86efac" : "#fcd34d" }}>{planOf(d).level === "recovery" ? "회복" : "운동"}</td>)}</tr>
+                <tr>{WEEK_ORDER.map((d) => <td key={d} style={{ padding: 4 }}>{calcDay(b, planOf(d), goal).kcal}</td>)}</tr>
+                <tr>{WEEK_ORDER.map((d) => <td key={d} style={{ padding: 4, color: "var(--muted)" }}>{calcDay(b, planOf(d), goal).carbs}g</td>)}</tr>
+              </tbody>
+            </table>
           </div>
           <div style={{ marginTop: 14 }}>
             <div style={{ fontSize: "0.84rem", fontWeight: 700, marginBottom: 6 }}>🛒 지금 필요한 음식 바로 주문하기</div>

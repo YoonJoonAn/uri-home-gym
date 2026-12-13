@@ -1,8 +1,8 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import type { Gender } from "../types";
 import { useApp } from "../AppContext";
-import { CATEGORIES, HOME_EQUIP_OPTIONS } from "../data/exercises";
-import { buildTodayMarkdown, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db";
+import { CATEGORIES, DUMBBELL_MAX_OPTIONS, DUMBBELL_PREFIX, HOME_EQUIP_OPTIONS } from "../data/exercises";
+import { buildTodayMarkdown, dumbbellMax, getRecommendedWeightText, localDateStr, maskEmail, sha256 } from "../lib/db";
 
 function AuthCard() {
   const { db, update, toast, me, cloud, auth, setGateOpen } = useApp();
@@ -118,7 +118,7 @@ function BodyCard() {
         <button type="submit" className="btn-primary full-btn">인바디 저장 &amp; 적정 무게 자동 적용</button>
       </form>
       <div className="tip-box" style={{ marginTop: 10 }}>
-        <strong>현재 적정 덤벨 세팅:</strong> 가슴({getRecommendedWeightText(chest, db.body)}) · 하체({getRecommendedWeightText(leg, db.body)}) · 팔/어깨(추천 10kg)
+        <strong>현재 적정 덤벨 세팅:</strong> 가슴({getRecommendedWeightText(chest, db.body, db.homeEquip)}) · 하체({getRecommendedWeightText(leg, db.body, db.homeEquip)}) · 팔/어깨(추천 10kg)
       </div>
     </div>
   );
@@ -126,7 +126,18 @@ function BodyCard() {
 
 function EquipCards() {
   const { db, update, toast } = useApp();
-  const [equip, setEquip] = useState(db.homeEquip);
+  // 덤벨(최대 무게)은 따로 고르고, 나머지 기구는 체크/직접 추가 (계정별로 서버에 저장)
+  const [dbMax, setDbMax] = useState(dumbbellMax(db.homeEquip));
+  const [equip, setEquip] = useState(db.homeEquip.filter((e) => !/조절식 덤벨|미니덤벨/.test(e)));
+  const [custom, setCustom] = useState("");
+  const customItems = equip.filter((e) => !HOME_EQUIP_OPTIONS.includes(e));
+  const addCustom = () => {
+    const v = custom.trim().slice(0, 30);
+    if (!v) return;
+    if (equip.length >= 30) return toast("기구는 최대 30개까지 추가할 수 있습니다.");
+    if (!equip.includes(v) && !/조절식 덤벨|미니덤벨/.test(v)) setEquip((s) => [...s, v]);
+    setCustom("");
+  };
   const [gymName, setGymName] = useState(db.gymName || "");
   const [names, setNames] = useState(db.gymMachines.map((m) => m.name));
   const toggle = (eq: string) => setEquip((s) => (s.includes(eq) ? s.filter((x) => x !== eq) : [...s, eq]));
@@ -135,15 +146,28 @@ function EquipCards() {
     <div className="grid-2" style={{ marginTop: 14 }}>
       <div className="panel-card">
         <h2 style={{ fontSize: "1rem", marginBottom: 6 }}>🏠 홈트 보유 기구 DB <small className="sub">(한 번만 저장)</small></h2>
-        <p style={{ fontSize: "0.78rem", color: "var(--muted)" }}>집에 있는 기구를 체크해 저장하면 홈트 모드에서 자동으로 반영됩니다.</p>
+        <p style={{ fontSize: "0.78rem", color: "var(--muted)" }}>내 계정에 저장되어 기기를 바꿔도 유지됩니다. 홈트 모드의 추천 무게에 반영됩니다.</p>
+        <label className="form-field full" style={{ marginBottom: 8 }}>🏋️ 덤벨 · 최대 무게
+          <select value={String(dbMax)} onChange={(e) => setDbMax(Number(e.target.value))}>
+            <option value="0">덤벨 없음</option>
+            {DUMBBELL_MAX_OPTIONS.map((k) => <option key={k} value={k}>최대 {k}kg (원판 조절식)</option>)}
+          </select>
+          <small style={{ color: "var(--muted)" }}>
+            {dbMax > 0 ? `최대 ${dbMax}kg이면 원판을 빼서 그보다 가벼운 무게도 만들 수 있어, 추천 무게가 ${dbMax}kg을 넘지 않게 맞춰 줍니다.` : "덤벨이 없으면 물병·배낭으로 대체하도록 안내합니다."}
+          </small>
+        </label>
         <div className="chip-grid">
-          {HOME_EQUIP_OPTIONS.map((eq) => (
+          {[...HOME_EQUIP_OPTIONS, ...customItems].map((eq) => (
             <label className="check-chip" key={eq}>
               <input type="checkbox" checked={equip.includes(eq)} onChange={() => toggle(eq)} /><span>{eq}</span>
             </label>
           ))}
         </div>
-        <button className="btn-primary" style={{ marginTop: 12 }} onClick={() => { update((d) => { d.homeEquip = equip; }); toast("홈트 보유 기구 DB가 저장되었습니다!"); }}>홈트 기구 DB 저장</button>
+        <form style={{ display: "flex", gap: 6, marginTop: 8 }} onSubmit={(e) => { e.preventDefault(); addCustom(); }}>
+          <input placeholder="목록에 없는 기구 직접 추가 (예: 아령 3kg)" maxLength={30} value={custom} onChange={(e) => setCustom(e.target.value)} style={{ flex: 1 }} />
+          <button className="btn-secondary">추가</button>
+        </form>
+        <button className="btn-primary" style={{ marginTop: 12 }} onClick={() => { update((d) => { d.homeEquip = dbMax > 0 ? [DUMBBELL_PREFIX + dbMax + "kg", ...equip] : equip; }); toast("홈트 보유 기구 DB가 저장되었습니다!"); }}>홈트 기구 DB 저장</button>
       </div>
 
       <div className="panel-card">

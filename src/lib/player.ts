@@ -106,7 +106,7 @@ export function createPlayer(getDeps: () => PlayerDeps, notify: () => void) {
 
   function equipLabel(st: ExerciseItem) {
     const { db } = getDeps();
-    return db.envMode === "gym" ? st.gymNo || "#04 프리웨이트 존" : getRecommendedWeightText(st, db.body);
+    return db.envMode === "gym" ? st.gymNo || "#04 프리웨이트 존" : getRecommendedWeightText(st, db.body, db.homeEquip);
   }
 
   function clearTimers() {
