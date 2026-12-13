@@ -70,3 +70,12 @@ delete from auth.mfa_factors where user_id = (select id from auth.users where em
 
 ## 004 — 지점 운영(회원권·출석·출퇴근·직원 호출)
 `supabase/migrations/004_gym_ops.sql` 을 SQL Editor 에서 실행하세요. (001~003 이후, 여러 번 실행해도 안전)
+
+## 005 — OTP 분실 복구
+`supabase/migrations/005_mfa_reset.sql` 을 SQL Editor 에서 실행하세요. (001~004 이후, 여러 번 실행해도 안전)
+
+- **알바가 OTP 를 잃어버렸을 때**: 사장님이 `지점·운영` 화면의 알바 목록에서 `OTP 초기화`.
+- **사장님·알바가 잃어버렸을 때**: 관리자가 `관리자` 화면에서 `OTP 초기화`.
+- 초기화하면 그 계정은 즉시 로그아웃되고, 다음 로그인 때 OTP 를 새로 등록합니다. 반드시 전화 등으로 본인 확인 후 진행하세요.
+- **관리자 본인**이 OTP 를 잃어버렸을 때(앱에서는 불가): Supabase 대시보드 → Authentication → Users → 해당 계정 → Factors 에서 TOTP 를 삭제한 뒤 다시 로그인해 새로 등록하세요.
+- 모든 초기화는 `mfa_reset_log` 표에 기록됩니다.

@@ -44,6 +44,13 @@ function Console() {
     load();
   }
 
+  async function resetMfa(u: Row) {
+    if (!confirm(`${u.nickname}님의 OTP를 초기화할까요?\n본인 확인(전화 등)을 마친 뒤에만 진행하세요. 이 계정은 즉시 로그아웃되고 다음 로그인 때 OTP를 새로 등록해야 합니다.`)) return;
+    const { error } = await supabase.rpc("reset_user_mfa", { p_user: u.id });
+    if (error) return toast("초기화 실패: " + error.message);
+    toast(`${u.nickname}님의 OTP를 초기화했습니다.`);
+  }
+
   const list = rows.filter((x) => x.nickname.toLowerCase().includes(q.trim().toLowerCase()));
   return (
     <div className="panel-card">
@@ -68,7 +75,13 @@ function Console() {
                 <button className="btn-amber" style={{ padding: "6px 10px", fontSize: "0.76rem" }} onClick={() => assign(u)}>사장님 지정</button>
               </div>
             )}
-            {u.role === "owner" && <button className="btn-secondary" style={{ color: "#fca5a5" }} onClick={() => revoke(u)}>사장님 회수</button>}
+            {u.role === "owner" && (
+              <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                <button className="btn-secondary" onClick={() => resetMfa(u)}>OTP 초기화</button>
+                <button className="btn-secondary" style={{ color: "#fca5a5" }} onClick={() => revoke(u)}>사장님 회수</button>
+              </div>
+            )}
+            {u.role === "staff" && <button className="btn-secondary" onClick={() => resetMfa(u)}>OTP 초기화</button>}
           </div>
         ))}
       </div>

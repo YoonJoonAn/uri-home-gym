@@ -179,6 +179,13 @@ function OwnerConsole() {
     toast("알바 권한을 해제했습니다."); load();
   }
 
+  async function resetStaffMfa(u: { id: string; nickname: string }) {
+    if (!confirm(`${u.nickname}님의 OTP를 초기화할까요?\n본인임을 확인한 뒤에만 진행하세요. 즉시 로그아웃되며 다음 로그인 때 OTP를 새로 등록해야 합니다.`)) return;
+    const { error } = await supabase.rpc("reset_user_mfa", { p_user: u.id });
+    if (error) return toast("초기화 실패: " + error.message);
+    toast(`${u.nickname}님의 OTP를 초기화했습니다.`);
+  }
+
   if (!branch) return <div className="panel-card" style={{ marginBottom: 14 }}>소속 지점 정보를 불러오는 중이거나, 아직 지점이 지정되지 않았습니다. (관리자에게 문의)</div>;
   return (
     <div className="grid-2" style={{ marginBottom: 14 }}>
@@ -201,7 +208,10 @@ function OwnerConsole() {
           {staff.map((u) => (
             <div className="stage-item" key={u.id}>
               <div className="stage-name">{u.nickname}</div>
-              <button className="btn-secondary" onClick={() => removeStaff(u)}>해제</button>
+              <div style={{ display: "flex", gap: 6 }}>
+                <button className="btn-secondary" onClick={() => resetStaffMfa(u)}>OTP 초기화</button>
+                <button className="btn-secondary" onClick={() => removeStaff(u)}>해제</button>
+              </div>
             </div>
           ))}
         </div>
