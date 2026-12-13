@@ -159,8 +159,8 @@ export default function AuthGate() {
   }
 
   return (
-    <div className="overlay-panel" style={{ position: "fixed", zIndex: 100, background: "rgba(11,17,32,0.96)", padding: 20 }}>
-      <div className="panel-card" style={{ maxWidth: 430, width: "100%", textAlign: "left" }}>
+    <div className="gate-overlay">
+      <div className="panel-card gate-card">
         <div style={{ textAlign: "center", marginBottom: 12 }}>
           <div style={{ fontSize: "2rem" }}>🏋️‍♂️</div>
           <h2 style={{ fontSize: "1.15rem", fontWeight: 800 }}>우리집 헬린이 · 홈트 &amp; 헬스장</h2>
@@ -185,7 +185,7 @@ export default function AuthGate() {
           <form onSubmit={onSignup} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             <label className="form-field">닉네임<input type="text" required placeholder="예: 헬린이왕" value={nick} onChange={(e) => setNick(e.target.value)} /></label>
             <div className="form-field">
-              <span>암호 (KISA 보안 기준: 8자 이상 · 영문/숫자/특수문자 조합)</span>
+              <span>암호 <small className="sub">(KISA 보안 기준: 8자 이상 · 영문/숫자/특수문자 조합)</small></span>
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto", gap: 6, alignItems: "center" }}>
                 <input type={showPass ? "text" : "password"} required minLength={8} placeholder="8자 이상 (영문+숫자+특수문자)" value={pass} onChange={(e) => setPass(e.target.value)} />
                 <button type="button" className="btn-secondary" style={{ padding: "7px 9px" }} title="암호 표시" onClick={() => setShowPass((s) => !s)}>👁️</button>
@@ -197,11 +197,11 @@ export default function AuthGate() {
               </div>
             </div>
             <div className="form-field">
-              <span>{cloud ? "이메일 (로그인 아이디 · 인증 메일이 발송됩니다)" : "이메일"}</span>
+              <span>{cloud ? <>이메일 <small className="sub">(로그인 아이디 · 인증 메일이 발송됩니다)</small></> : "이메일"}</span>
               <EmailField value={cloudEmail} onChange={setCloudEmail} autoComplete="email" />
             </div>
             <div className="form-field">
-              <span>생년월일 (년·월·일 또는 달력 아이콘 클릭)</span>
+              <span>생년월일 <small className="sub">(년·월·일 또는 달력 아이콘 클릭)</small></span>
               <BirthPicker value={birth} onChange={setBirth} />
             </div>
             <label className="form-field">성별

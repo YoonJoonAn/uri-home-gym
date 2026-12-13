@@ -88,7 +88,7 @@ export default function ProfileView() {
             )}
           </div>
           <form className="form-grid" onSubmit={changePass}>
-            <label className="form-field full">새 암호 변경 (8자 이상 · 영문+숫자+특수문자 · 1달 주기 권장)
+            <label className="form-field full"><span>새 암호 변경 <small className="sub">(8자 이상 · 영문+숫자+특수문자 · 1달 주기 권장)</small></span>
               <input type="password" minLength={8} required placeholder="8자 이상 영문+숫자+특수문자" value={newPass} onChange={(e) => setNewPass(e.target.value)} />
             </label>
             <button type="submit" className="btn-primary full-btn">암호 변경하기</button>

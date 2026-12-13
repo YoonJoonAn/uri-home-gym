@@ -625,7 +625,6 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 .email-field { display: flex; flex-direction: column; gap: 6px; }
 .email-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.05fr); gap: 6px; align-items: center; }
 .email-at { color: #f1f5f9; font-weight: 700; }
-.otp-input { text-align: center; letter-spacing: 0.4em; font-size: 1.15rem !important; font-weight: 700; }
 
 .routine-card, .panel-card {
   background: var(--surface);
@@ -810,6 +809,26 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 .install-banner-x { background: transparent; color: var(--muted); font-size: 1rem; padding: 4px 8px; }
 .install-banner-btn { width: 100%; margin-top: 10px; padding: 9px; font-size: 0.86rem; }
 .install-banner-link { background: transparent; color: var(--muted); font-size: 0.76rem; text-decoration: underline; margin-top: 8px; padding: 4px 0; }
+
+/* 괄호 안 보조 설명은 제목 아래 줄에 작게 */
+.sub { display: block; font-size: 0.76em; font-weight: 500; color: var(--muted); line-height: 1.45; margin-top: 1px; }
+h2 .sub, h3 .sub { font-size: 0.72em; }
+
+/* 로그인·가입 게이트: 화면보다 길면 스크롤 (위아래 잘림 방지) */
+.gate-overlay { position: fixed; inset: 0; z-index: 100; display: flex; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px; background: rgba(11, 17, 32, 0.97); }
+.gate-card { margin: auto; width: 100%; max-width: 430px; text-align: left; min-width: 0; }
+
+/* OTP 입력: 웹·모바일 동일 (입력칸 위, 확인 버튼 아래 전체 폭) */
+.otp-form { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.otp-input { width: 100%; min-width: 0; text-align: center; letter-spacing: 0.4em; font-size: 1.4rem !important; font-weight: 700; padding: 12px 8px !important; }
+.otp-input::placeholder { letter-spacing: 0; font-size: 0.95rem; font-weight: 500; }
+.otp-btn { width: 100%; padding: 13px; font-size: 1rem; }
+.otp-btn:disabled { opacity: 1; background: #1e3a34; color: #8fb7aa; box-shadow: none; }
+
+/* 가로로 삐져나가지 않게 */
+html { overflow-x: hidden; }
+input, select, textarea { min-width: 0; max-width: 100%; }
+.panel-card, .routine-card { min-width: 0; max-width: 100%; }
 
 /* Google OTP 인증 화면: 가운데 정렬 */
 .mfa-center { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding-bottom: 40px; }

@@ -55,7 +55,7 @@ export default function MfaGate({ onVerified, role }) {
   if (stage === "loading") return <div className="panel-card">MFA 상태를 확인하는 중…</div>;
   return (
     <div className="panel-card" style={{ width: "100%", maxWidth: 460, textAlign: "center" }}>
-      <h2 style={{ fontSize: "1.05rem", marginBottom: 8 }}>🛡️ Google OTP 2단계 인증 (필수)</h2>
+      <h2 style={{ fontSize: "1.05rem", marginBottom: 8 }}>🛡️ Google OTP 2단계 인증 <small className="sub">(필수)</small></h2>
       {stage === "enroll" ? (
         <>
           <p style={{ fontSize: "0.82rem", color: "var(--muted)", marginBottom: 10 }}>
@@ -66,11 +66,11 @@ export default function MfaGate({ onVerified, role }) {
           <p style={{ fontSize: "0.72rem", color: "var(--muted)", margin: "8px 0", wordBreak: "break-all" }}>QR 이 안 되면 키 직접 입력: <code>{secret}</code></p>
         </>
       ) : (
-        <p style={{ fontSize: "0.82rem", color: "var(--muted)", marginBottom: 10 }}>Google OTP 앱에 표시된 6자리 코드를 입력하세요. (30초마다 바뀝니다)</p>
+        <p style={{ fontSize: "0.84rem", color: "var(--muted)", marginBottom: 12, lineHeight: 1.6 }}>Google OTP 앱에 표시된 6자리 코드를 입력하세요.<br /><span style={{ fontSize: "0.78rem" }}>(30초마다 바뀝니다)</span></p>
       )}
-      <form onSubmit={verify} style={{ display: "flex", gap: 6 }}>
-        <input className="otp-input" inputMode="numeric" autoComplete="one-time-code" autoFocus pattern="[0-9]{6}" maxLength={6} required placeholder="6자리 코드" value={code} onChange={onCodeChange} disabled={busy} style={{ flex: 1 }} />
-        <button className="btn-primary" disabled={busy || code.length !== 6}>{busy ? "확인 중…" : "확인"}</button>
+      <form onSubmit={verify} className="otp-form">
+        <input className="otp-input" inputMode="numeric" autoComplete="one-time-code" autoFocus pattern="[0-9]{6}" maxLength={6} required placeholder="6자리 코드" value={code} onChange={onCodeChange} disabled={busy} />
+        <button className="btn-primary otp-btn" disabled={busy || code.length !== 6}>{busy ? "확인 중…" : "확인"}</button>
       </form>
     </div>
   );

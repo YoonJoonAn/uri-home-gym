@@ -34,7 +34,7 @@ function AuthCard() {
 
   return (
     <div className="panel-card">
-      <h2 style={{ fontSize: "1rem", marginBottom: 8 }}>🔐 회원가입 · 로그인 {cloud ? "(보안 서버 인증)" : "(SHA-256 암호화 로컬 DB)"}</h2>
+      <h2 style={{ fontSize: "1rem", marginBottom: 8 }}>🔐 회원가입 · 로그인 <small className="sub">{cloud ? "(보안 서버 인증)" : "(SHA-256 암호화 로컬 DB)"}</small></h2>
       <p style={{ fontSize: "0.78rem", color: "var(--muted)", marginBottom: 12 }}>
         {cloud ? "계정 정보는 보안 인증 서버(Supabase)에서 관리되며 비밀번호는 암호화되어 저장됩니다." : "개인정보 보호를 위해 비밀번호는 브라우저 Web Crypto SHA-256으로 단방향 해시 암호화되어 내 기기에만 저장됩니다."}
       </p>
@@ -107,7 +107,7 @@ function BodyCard() {
         <label className="form-field">키 (cm)<input type="number" min="120" max="220" value={f.height} onChange={set("height")} /></label>
         <label className="form-field">몸무게 (kg)<input type="number" min="35" max="180" value={f.weight} onChange={set("weight")} /></label>
         <label className="form-field">인바디 골격근량 (kg)<input type="number" step="0.1" min="10" max="70" value={f.muscle} onChange={set("muscle")} /></label>
-        <label className="form-field full">근력 수준 (적정 무게 자동 계산)
+        <label className="form-field full"><span>근력 수준 <small className="sub">(적정 무게 자동 계산)</small></span>
           <select value={f.level} onChange={set("level")}>
             <option value="0.75">초급 (헬린이 · 가벼운 무게)</option>
             <option value="1">중급 (일반 홈트/헬스)</option>
@@ -133,7 +133,7 @@ function EquipCards() {
   return (
     <div className="grid-2" style={{ marginTop: 14 }}>
       <div className="panel-card">
-        <h2 style={{ fontSize: "1rem", marginBottom: 6 }}>🏠 홈트 보유 기구 DB (한 번만 저장)</h2>
+        <h2 style={{ fontSize: "1rem", marginBottom: 6 }}>🏠 홈트 보유 기구 DB <small className="sub">(한 번만 저장)</small></h2>
         <p style={{ fontSize: "0.78rem", color: "var(--muted)" }}>집에 있는 기구를 체크해 저장하면 홈트 모드에서 자동으로 반영됩니다.</p>
         <div className="chip-grid">
           {HOME_EQUIP_OPTIONS.map((eq) => (
@@ -196,7 +196,7 @@ function ObsidianCard() {
   return (
     <div className="panel-card" style={{ marginTop: 14 }}>
       <div className="routine-header">
-        <h2>📂 Obsidian 로컬 폴더 직접 연결 (localhost 전용)</h2>
+        <h2>📂 Obsidian 로컬 폴더 직접 연결 <small className="sub">(localhost 전용)</small></h2>
         <span className="mode-pill">{o.name ? `연결됨: ${o.name}` : "미연결"}</span>
       </div>
       <p style={{ fontSize: "0.8rem", color: "var(--muted)", marginBottom: 10 }}>

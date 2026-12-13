@@ -107,7 +107,7 @@ function OwnerPanel({ ga }) {
       </div>
 
       <div className="panel-card">
-        <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>🏋️ 지점 기구(번호·대수·운동법) &amp; 일반회원 관리</h3>
+        <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>🏋️ 지점 기구 &amp; 일반회원 관리 <small className="sub">(번호·대수·운동법)</small></h3>
         <form className="form-grid" style={{ marginBottom: 10 }} onSubmit={(e) => {
           e.preventDefault();
           const no = eq.no.trim();
@@ -188,7 +188,7 @@ function OwnerConsole() {
         </form>
       </div>
       <div className="panel-card">
-        <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>🧑‍💼 알바 등록 (닉네임, 서버 저장)</h3>
+        <h3 style={{ fontSize: "0.95rem", marginBottom: 8 }}>🧑‍💼 알바 등록 <small className="sub">(닉네임, 서버 저장)</small></h3>
         <form onSubmit={addStaff} style={{ display: "flex", gap: 6, marginBottom: 8 }}>
           <input required placeholder="가입한 회원의 닉네임" value={nick} onChange={(e) => setNick(e.target.value)} style={{ flex: 1 }} />
           <button className="btn-primary">등록</button>
@@ -219,7 +219,7 @@ export default function GymAdminView() {
     <div className="view-section active">
       <div className="panel-card" style={{ marginBottom: 14 }}>
         <div className="routine-header">
-          <h2>🏢 지점 · 운영 · 직원호출 관리 (2차 기획)</h2>
+          <h2>🏢 지점 · 운영 · 직원호출 관리 <small className="sub">(2차 기획)</small></h2>
           <div className="env-switch">
             <button className={"env-btn" + (role === "member" ? " active" : "")} onClick={() => setRole("member")}>🏋️ 일반회원</button>
             {allowed.includes("staff") && <button className={"env-btn" + (role === "staff" ? " active" : "")} onClick={() => setRole("staff")}>🧑‍💼 알바</button>}

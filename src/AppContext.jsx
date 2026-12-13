@@ -139,7 +139,9 @@ export function AppProvider({ children }) {
     signOut: async () => {
       // 로그아웃 전에 아직 못 올린 기록을 서버로 보냄 (최대 4초 대기)
       try { await Promise.race([syncNowRef.current && syncNowRef.current(), new Promise((r) => setTimeout(r, 4000))]); } catch (_) {}
-      return supabase.auth.signOut();
+      // scope "local": 이 기기에서만 로그아웃 (기본값 global 은 폰·PC 등 모든 기기를 로그아웃시키고, 이미 만료된 세션이면 403 이 납니다)
+      try { await supabase.auth.signOut({ scope: "local" }); } catch (_) {}
+      return { error: null };
     },
     updatePassword: (password) => supabase.auth.updateUser({ password }),
     nicknameAvailable: async (nickname) => {

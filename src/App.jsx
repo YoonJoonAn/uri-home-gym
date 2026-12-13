@@ -12,6 +12,7 @@ import AdminView from "./components/AdminView.jsx";
 import MfaGate from "./components/MfaGate.jsx";
 import { InstallBanner } from "./components/InstallCard.jsx";
 import { ROLE_LABEL } from "./lib/supabase.js";
+import { readInitialView, useBackNav } from "./lib/backNav.js";
 
 // [id, 아이콘, 이름] — 자주 쓰는 5개는 항상 표시하고, 나머지는 "더보기"에 모읍니다.
 const PRIMARY = [
@@ -28,12 +29,13 @@ const MORE = [
 const ADMIN_TAB = ["admin", "🛡️", "관리자"];
 
 export default function App() {
-  const { toastState, gateOpen, me, mfaPending, refreshAal, auth, setGateOpen, aal } = useApp();
-  const [view, setView] = useState("workout");
+  const { toastState, gateOpen, me, mfaPending, refreshAal, auth, setGateOpen, aal, toast } = useApp();
+  const [view, setView] = useState(() => readInitialView("workout"));
   const [moreOpen, setMoreOpen] = useState(false);
+  const navigate = useBackNav({ view, setView, onLeaveHint: () => toast("뒤로가기를 한 번 더 누르면 앱이 종료됩니다."), onNavigate: () => setMoreOpen(false) });
   const moreItems = me?.role === "admin" ? [ADMIN_TAB, ...MORE] : MORE;
   const moreActive = moreItems.some(([id]) => id === view);
-  const go = (id) => { setView(id); setMoreOpen(false); };
+  const go = (id) => { navigate(id); setMoreOpen(false); };
 
   // 관리자·사장님·알바: Google OTP 인증 전에는 앱을 사용할 수 없음
   if (mfaPending) {

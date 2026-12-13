@@ -41,7 +41,7 @@ export default function StatsView() {
     <div className="view-section active">
       <div className="panel-card" style={{ marginBottom: 14 }}>
         <div className="routine-header">
-          <h2>📊 나의 운동 통계 (오늘 · 1주일 · 1달 누적)</h2>
+          <h2>📊 나의 운동 통계 <small className="sub">(오늘 · 1주일 · 1달 누적)</small></h2>
           <button className="btn-secondary" onClick={() => {
             if (cloud && !window.confirm("모든 운동 기록을 삭제합니다. 서버에 저장된 기록도 함께 삭제되며 되돌릴 수 없습니다.\n계속할까요?")) return;
             update((d) => { d.logs = []; });
@@ -57,7 +57,7 @@ export default function StatsView() {
 
       <div className="grid-2">
         <div className="panel-card">
-          <h3 style={{ fontSize: "0.95rem", marginBottom: 10 }}>📈 최근 7일 일별 소모 칼로리 (kcal)</h3>
+          <h3 style={{ fontSize: "0.95rem", marginBottom: 10 }}>📈 최근 7일 일별 소모 칼로리 <small className="sub">(kcal)</small></h3>
           <div className="bar-chart">
             {days.map((d) => (
               <div className="bar-col" key={d.key}>
