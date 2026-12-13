@@ -9,6 +9,8 @@ import ProfileView from "./components/ProfileView.jsx";
 import GymAdminView from "./components/GymAdminView.jsx";
 import InfoView from "./components/InfoView.jsx";
 import AdminView from "./components/AdminView.jsx";
+import MfaGate from "./components/MfaGate.jsx";
+import { ROLE_LABEL } from "./lib/supabase.js";
 
 const TABS = [
   ["workout", "🏋️ 오늘의 운동"],
@@ -22,8 +24,25 @@ const TABS = [
 const ADMIN_TAB = ["admin", "🛡️ 관리자"];
 
 export default function App() {
-  const { toastState, gateOpen, me } = useApp();
+  const { toastState, gateOpen, me, mfaPending, refreshAal, auth, setGateOpen, aal } = useApp();
   const [view, setView] = useState("workout");
+
+  // 관리자·사장님·알바: Google OTP 인증 전에는 앱을 사용할 수 없음
+  if (mfaPending) {
+    return (
+      <>
+        <div className="container" style={{ display: "flex", justifyContent: "center", paddingTop: 40 }}>
+          {aal === null ? <div className="panel-card">인증 상태 확인 중…</div> : (
+            <div>
+              <MfaGate role={ROLE_LABEL[me.role]} onVerified={refreshAal} />
+              <button className="btn-secondary" style={{ marginTop: 10 }} onClick={async () => { await auth.signOut(); setGateOpen(true); }}>로그아웃</button>
+            </div>
+          )}
+        </div>
+        <div className={"toast" + (toastState.show ? " show" : "")}>{toastState.msg}</div>
+      </>
+    );
+  }
 
   return (
     <>

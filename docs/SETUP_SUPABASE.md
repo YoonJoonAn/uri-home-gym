@@ -9,8 +9,10 @@
    - `anon public` key  ← 브라우저 공개용 키(안전). **`service_role` key 는 절대 앱/GitHub 에 넣지 마세요.**
 
 ## 2. DB 구조·권한 적용
-**SQL Editor** 에 `supabase/migrations/001_init.sql` 전체를 붙여넣고 **Run** 합니다.
-(로컬 Postgres 로 23개 공격 시나리오 테스트를 통과한 스크립트입니다.)
+**SQL Editor** 에서 아래 두 파일을 **순서대로** 각각 붙여넣고 **Run** 합니다.
+1. `supabase/migrations/001_init.sql` — 테이블·RLS·권한 함수
+2. `supabase/migrations/002_staff_owner_mfa.sql` — 사장님·알바도 Google OTP 필수
+(로컬 Postgres 로 30개 공격 시나리오 테스트를 통과한 스크립트입니다.)
 
 ## 3. Auth 보안 설정 (Authentication → Settings)
 - **Confirm email**: ON (이메일 인증 후 로그인)
@@ -34,10 +36,20 @@
 update public.user_roles set role = 'admin'
  where user_id = (select id from auth.users where email = '관리자이메일@example.com');
 ```
-3. 앱에 다시 로그인 → **🛡️ 관리자** 탭 → 인증 앱(Google Authenticator 등)으로 QR 등록 → 6자리 코드 입력.
-   MFA 를 통과해야만 회원 조회/사장님 지정이 동작합니다.
+3. 앱에 다시 로그인 → **Google OTP 등록 화면**이 나옵니다. Google Authenticator 앱으로 QR 을 스캔하고 6자리 코드를 입력하세요.
+   이후 로그인할 때마다 OTP 코드가 필요하며, OTP 를 통과해야만 **🛡️ 관리자** 탭(회원 조회/사장님 지정)이 동작합니다.
 
-## 6. 사장님 등록 흐름
+## 6. Google OTP 정책 (admin · 사장님 · 알바 공통)
+- 대상: `admin`, `owner`(사장님), `staff`(알바). 일반회원은 OTP 없이 이메일+비밀번호만 사용.
+- 역할이 부여된 뒤 **처음 로그인하면 OTP 등록 화면**이 나오고, 등록 전에는 앱을 사용할 수 없습니다.
+- 서버(DB)도 OTP 미완료 토큰이면 해당 권한 기능을 모두 거부합니다 (화면 우회 불가).
+- **폰 분실/OTP 재설정**: Supabase SQL Editor 에서 해당 계정의 등록을 삭제하면 다음 로그인 때 재등록됩니다.
+```sql
+delete from auth.mfa_factors where user_id = (select id from auth.users where email = '대상이메일@example.com');
+```
+- 권장: 관리자는 OTP 등록 시 시크릿 키(QR 아래 문자열)를 안전한 곳에 백업해 두세요.
+
+## 7. 사장님 등록 흐름
 1. 사장님이 될 사람이 일반 회원가입.
 2. admin 이 **🛡️ 관리자** 탭에서 닉네임 검색 → 지점명 입력 → **사장님 지정** (지점이 함께 생성됨).
 3. 사장님은 **🏢 지점·운영 → 사장님** 에서 지점 공지 수정, 닉네임으로 알바 등록/해제.
@@ -47,7 +59,7 @@ update public.user_roles set role = 'admin'
 |---|---|
 | 가입 정보에 `role: admin` 끼워넣기 | 가입 트리거가 메타데이터 role 을 무시, 항상 member |
 | 개발자 도구로 내 role 수정 | `user_roles` 클라이언트 쓰기 권한 없음(조회만) |
-| 관리자 비밀번호 유출 | MFA(aal2) 없으면 admin 함수·조회 모두 거부 |
+| 관리자·사장님·알바 비밀번호 유출 | Google OTP(aal2) 없으면 해당 권한 함수·조회 모두 거부 |
 | 사장님이 다른 지점/관리자 건드림 | RLS 로 자기 지점만, 일반회원만 알바 지정 가능 |
 | 비로그인 조회 | anon 은 테이블 접근 불가 (닉네임 중복확인 함수만 허용) |
 

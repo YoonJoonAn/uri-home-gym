@@ -36,6 +36,7 @@ export function AppProvider({ children }) {
   const [profile, setProfile] = useState(null); // { nickname, gender, role, branchId }
   const [authReady, setAuthReady] = useState(!cloudEnabled);
   const [profileTick, setProfileTick] = useState(0);
+  const [aal, setAal] = useState(null); // "aal1" | "aal2"
 
   useEffect(() => {
     if (!supabase) return;
@@ -83,6 +84,13 @@ export function AppProvider({ children }) {
       return error ? true : data; // 조회 실패 시 서버 unique 제약이 최종 방어
     }
   };
+  const refreshAal = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    setAal(data?.currentLevel || null);
+  }, []);
+  useEffect(() => { if (uid) refreshAal(); else setAal(null); }, [uid, session?.access_token, refreshAal]);
+
   const refreshProfile = useCallback(() => setProfileTick((n) => n + 1), []);
 
   // ---- Obsidian (File System Access API, localhost 전용) ----
@@ -161,6 +169,8 @@ export function AppProvider({ children }) {
     writeToday
   };
 
-  const value = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile };
+  const value = { db, dbRef, update, toast, toastState, gateOpen: gateOpen && authReady, setGateOpen, obsidian, cloud: cloudEnabled, me, auth, session, refreshProfile, aal, refreshAal,
+    // 관리자·사장님·알바는 Google OTP(aal2) 필수
+    mfaPending: cloudEnabled && !!me && ["admin", "owner", "staff"].includes(me.role) && aal !== "aal2" };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
