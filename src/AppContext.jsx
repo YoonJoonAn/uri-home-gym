@@ -76,7 +76,11 @@ export function AppProvider({ children }) {
   const auth = {
     signIn: (email, password) => supabase.auth.signInWithPassword({ email, password }),
     signUp: ({ email, password, nickname, gender, birth }) =>
-      supabase.auth.signUp({ email, password, options: { data: { nickname, gender, birth } } }),
+      supabase.auth.signUp({
+        email, password,
+        // 인증 메일의 링크가 사이트 루트가 아닌 이 앱의 주소(/uri-home-gym/)로 돌아오도록 명시
+        options: { data: { nickname, gender, birth }, emailRedirectTo: window.location.origin + window.location.pathname }
+      }),
     signOut: () => supabase.auth.signOut(),
     updatePassword: (password) => supabase.auth.updateUser({ password }),
     nicknameAvailable: async (nickname) => {
