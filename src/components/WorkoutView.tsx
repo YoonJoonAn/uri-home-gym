@@ -220,6 +220,8 @@ export default function WorkoutView({ active }: { active?: boolean }) {
                   <div className="gif-frame-wrap">
                     {st.embedId ? (
                       <ClipPlayer st={st} />
+                    ) : st.videoUrl ? (
+                      <video key={st.videoUrl} src={st.videoUrl} autoPlay loop muted playsInline controls={false} style={{ width: "100%", borderRadius: 12, background: "#000" }} />
                     ) : (
                       <img src={S.imgSrc} alt={st.title} referrerPolicy="no-referrer" />
                     )}

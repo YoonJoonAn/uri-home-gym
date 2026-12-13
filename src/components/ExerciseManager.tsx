@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useApp } from "../AppContext";
 import { CATEGORIES } from "../data/exercises";
 import { embedSrc, fetchCustomExercises, fmtSec, parseTime, parseYouTubeId, type CustomRow } from "../lib/customExercises";
@@ -7,6 +7,7 @@ import { errMsg } from "../lib/gymOps";
 import { supabase } from "../lib/supabase";
 
 // 관리자(전체 공개) · 사장님(자기 지점만) 영상 운동 등록
+const MAX_MB = 50;
 const EMPTY = { url: "", category: "neck", title: "", effect: "", cue: "", reps: 10, unit: "회", sec: 3, difficulty: "보통", from: "", to: "" };
 
 export default function ExerciseManager({ scope }: { scope: "global" | "branch" }) {
@@ -14,6 +15,10 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
   const [form, setForm] = useState(EMPTY);
   const [list, setList] = useState<CustomRow[]>([]);
   const [busy, setBusy] = useState(false);
+  const [mode, setMode] = useState<"yt" | "file">("yt");
+  const [file, setFile] = useState<File | null>(null);
+  const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
+  useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
   const videoId = parseYouTubeId(form.url);
   const fromS = parseTime(form.from), toS = parseTime(form.to);
   const clipErr = fromS === undefined || toS === undefined ? "시간은 1:05 또는 65 처럼 입력하세요."
@@ -27,18 +32,28 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
 
   async function add(e: FormEvent) {
     e.preventDefault();
-    if (!videoId) return toast("유튜브 주소를 확인해 주세요.");
-    if (clipErr) return toast(clipErr);
+    if (mode === "yt" && !videoId) return toast("유튜브 주소를 확인해 주세요.");
+    if (mode === "yt" && clipErr) return toast(clipErr);
+    if (mode === "file" && !file) return toast("영상 파일을 선택해 주세요.");
     setBusy(true);
+    let path: string | null = null;
+    if (mode === "file" && file) {
+      const { data: u } = await supabase.auth.getUser();
+      const ext = file.type === "video/webm" ? "webm" : "mp4";
+      path = `${u.user?.id}/${crypto.randomUUID()}.${ext}`;
+      const up = await supabase.storage.from("exercise-videos").upload(path, file, { contentType: file.type, upsert: false });
+      if (up.error) { setBusy(false); return toast("업로드 실패: " + up.error.message); }
+    }
     const { error } = await supabase.rpc("exercise_add", {
       p_category: form.category, p_title: form.title.trim(), p_effect: form.effect.trim(), p_cue: form.cue.trim(),
-      p_video: videoId, p_reps: form.reps, p_unit: form.unit, p_rep_ms: Math.round(form.sec * 1000),
-      p_difficulty: form.difficulty, p_gear: "맨몸", p_start: fromS ?? 0, p_end: toS ?? null
+      p_video: mode === "yt" ? videoId : null, p_path: path, p_reps: form.reps, p_unit: form.unit, p_rep_ms: Math.round(form.sec * 1000),
+      p_difficulty: form.difficulty, p_gear: "맨몸", p_start: mode === "yt" ? fromS ?? 0 : 0, p_end: mode === "yt" ? toS ?? null : null
     });
     setBusy(false);
+    if (error && path) await supabase.storage.from("exercise-videos").remove([path]);
     if (error) return toast("등록 실패: " + (error.message.includes("limit") ? "등록 한도(200개)를 넘었습니다." : errMsg(error)));
     toast("운동으로 등록했습니다! 해당 카테고리 루틴에 나옵니다.");
-    setForm({ ...EMPTY, category: form.category });
+    setForm({ ...EMPTY, category: form.category }); setFile(null);
     load(); reloadExercises();
   }
   const [aiBusy, setAiBusy] = useState(false);
@@ -55,6 +70,7 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
     if (!confirm(`'${r.title}' 운동을 삭제할까요?`)) return;
     const { error } = await supabase.rpc("exercise_delete", { p_id: r.id });
     if (error) return toast("삭제 실패: " + errMsg(error));
+    if (r.video_path) await supabase.storage.from("exercise-videos").remove([r.video_path]);
     toast("삭제했습니다."); load(); reloadExercises();
   }
 
@@ -62,25 +78,42 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
     <div className="panel-card" style={{ marginBottom: 14 }}>
       <h3 style={{ fontSize: "0.95rem", marginBottom: 4 }}>🎬 영상으로 운동 등록 <small className="sub">({scope === "global" ? "전체 회원에게 표시" : "우리 지점 회원에게만 표시"})</small></h3>
       <p style={{ fontSize: "0.78rem", color: "var(--muted)", margin: "0 0 10px" }}>
-        유튜브 주소를 붙여넣으면 앱 안에서 영상이 자동 재생되고, 횟수 세기·휴식·기록이 기존 운동과 똑같이 동작합니다. 링크는 회원에게 보이지 않습니다.
+        유튜브 주소나 영상 파일을 올리면 앱 안에서 자동 재생되고, 횟수 세기·휴식·세트·기록이 기존 운동과 똑같이 동작합니다. 링크는 회원에게 보이지 않습니다.
       </p>
       <form className="form-grid" onSubmit={add}>
-        <label className="form-field full">유튜브 주소
-          <input required placeholder="https://www.youtube.com/watch?v=..." value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+        <div className="full" style={{ display: "flex", gap: 6 }}>
+          <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "yt" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("yt")}>▶ 유튜브 주소</button>
+          <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "file" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("file")}>📁 영상 파일 올리기</button>
+        </div>
+        {mode === "file" && (
+          <div className="full">
+            <label className="form-field full">영상 파일 (mp4·webm, {MAX_MB}MB 이하, 짧게 반복되는 영상 권장)
+              <input type="file" accept="video/mp4,video/webm" onChange={(e) => {
+                const f = e.target.files?.[0] || null;
+                if (f && f.size > MAX_MB * 1024 * 1024) { toast(`파일이 ${MAX_MB}MB를 넘습니다.`); e.target.value = ""; return setFile(null); }
+                if (f && !["video/mp4", "video/webm"].includes(f.type)) { toast("mp4 또는 webm 파일만 가능합니다."); e.target.value = ""; return setFile(null); }
+                setFile(f);
+              }} />
+            </label>
+            {fileUrl && <video src={fileUrl} controls muted loop playsInline style={{ width: "100%", borderRadius: 12, marginTop: 6, background: "#000" }} />}
+          </div>
+        )}
+        {mode === "yt" && <label className="form-field full">유튜브 주소
+          <input placeholder="https://www.youtube.com/watch?v=..." value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
           {form.url && <small style={{ color: videoId ? "var(--accent, #4ade80)" : "#fca5a5" }}>{videoId ? "✓ 영상을 인식했습니다" : "올바른 유튜브 주소가 아닙니다"}</small>}
-        </label>
-        {videoId && (
+        </label>}
+        {mode === "yt" && videoId && (
           <div className="full" style={{ position: "relative" }}>
             <iframe title="미리보기" src={embedSrc(videoId, fromS || 0, toS)} key={`${videoId}:${fromS}:${toS}`} style={{ width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }} />
           </div>
         )}
-        {videoId && (
+        {mode === "yt" && videoId && (
           <div className="full">
             <button type="button" className="btn-secondary" disabled={aiBusy} onClick={aiFill}>{aiBusy ? "AI 작성 중…" : "✨ AI로 이름·설명 채우기"}</button>
             <small style={{ display: "block", color: "var(--muted)", marginTop: 4 }}>AI는 영상을 직접 보지 못하고 제목만 참고하므로, 초안을 꼭 확인·수정해 주세요.</small>
           </div>
         )}
-        {videoId && (
+        {mode === "yt" && videoId && (
           <>
             <label className="form-field">시작 시간 <small className="sub">(비우면 처음부터)</small>
               <input inputMode="numeric" placeholder="예: 1:05" value={form.from} onChange={(e) => setForm({ ...form, from: e.target.value })} />
@@ -117,7 +150,7 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
         <label className="form-field full">1회당 걸리는 시간(초)
           <input type="number" min={0.5} max={20} step={0.5} required value={form.sec} onChange={(e) => setForm({ ...form, sec: Number(e.target.value) })} />
         </label>
-        <button className="btn-primary full-btn" disabled={busy || !videoId}>운동으로 등록</button>
+        <button className="btn-primary full-btn" disabled={busy || (mode === "yt" ? !videoId : !file)}>{busy ? "등록 중…" : "운동으로 등록"}</button>
       </form>
 
       <div className="stage-list" style={{ marginTop: 12 }}>

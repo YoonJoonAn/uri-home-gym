@@ -32,7 +32,8 @@ export interface CustomRow {
   title: string;
   effect: string;
   cue: string;
-  video_id: string;
+  video_id: string | null;
+  video_path: string | null;
   reps: number;
   unit: string;
   rep_ms: number;
@@ -55,8 +56,9 @@ function toItem(r: CustomRow): ExerciseItem {
     reps: r.reps,
     unit: r.unit,
     type: "gif",
-    gifUrl: `https://i.ytimg.com/vi/${r.video_id}/hqdefault.jpg`,
-    embedId: r.video_id,
+    gifUrl: r.video_id ? `https://i.ytimg.com/vi/${r.video_id}/hqdefault.jpg` : "",
+    embedId: r.video_id || undefined,
+    videoUrl: r.video_path ? supabase.storage.from("exercise-videos").getPublicUrl(r.video_path).data.publicUrl : undefined,
     repMs: r.rep_ms,
     cue: r.cue || "영상 속 동작을 천천히 따라 하세요. 통증이 있으면 바로 중단하세요.",
     custom: true,
