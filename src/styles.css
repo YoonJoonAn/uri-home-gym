@@ -31,6 +31,8 @@ body {
   max-width: 1140px;
   margin: 0 auto;
   padding: 14px;
+  /* 앱(홈 화면 설치)으로 실행할 때 상태바·노치 아래로 내용이 들어가지 않게 */
+  padding-top: calc(14px + env(safe-area-inset-top));
 }
 
 /* Main App Navigation */
@@ -753,7 +755,7 @@ select:disabled { opacity: 0.55; cursor: not-allowed; }
 .toast.show { display: block; }
 
 @media (max-width: 600px) {
-  .container { padding: 10px; }
+  .container { padding: 10px; padding-top: calc(10px + env(safe-area-inset-top)); }
   header { gap: 8px; margin-bottom: 10px; padding-bottom: 10px; }
   .title-wrap h1 { font-size: 1.04rem; }
   .title-wrap p { font-size: 0.74rem; }

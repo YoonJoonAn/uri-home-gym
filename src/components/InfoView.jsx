@@ -1,6 +1,9 @@
+import InstallCard from "./InstallCard.jsx";
+
 export default function InfoView() {
   return (
     <div className="view-section active">
+      <InstallCard />
       <div className="panel-card">
         <h2 style={{ fontSize: "1.1rem", marginBottom: 10 }}>ℹ️ 이 운동 사이트 정보</h2>
         <p style={{ fontSize: "0.9rem", color: "#e2e8f0", marginBottom: 12 }}>
