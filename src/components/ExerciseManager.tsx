@@ -15,8 +15,37 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
   const [form, setForm] = useState(EMPTY);
   const [list, setList] = useState<CustomRow[]>([]);
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useState<"yt" | "file">("yt");
+  const [mode, setMode] = useState<"yt" | "file" | "ai">("yt");
+  const [gen, setGen] = useState<{ state: "idle" | "running" | "done" | "error"; path?: string; msg?: string }>({ state: "idle" });
+  const [hint, setHint] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const genUrl = gen.path ? supabase.storage.from("exercise-videos").getPublicUrl(gen.path).data.publicUrl : "";
+  const discardGen = useCallback(async (path?: string) => { if (path) await supabase.storage.from("exercise-videos").remove([path]); }, []);
+
+  // Gemini 가 분석 → Veo 가 졸라맨 모션 생성 → 완료되면 미리보기
+  async function makeMotion() {
+    if (!videoId) return toast("유튜브 주소를 확인해 주세요.");
+    if (!confirm("Gemini로 모션 영상을 만듭니다.\n생성 1건마다 Google API 요금(대략 1달러 안팎)이 발생하고, 1~3분 걸립니다.\n계속할까요?")) return;
+    await discardGen(gen.path);
+    setGen({ state: "running", msg: "영상 속 동작을 분석하는 중…" });
+    const cats = CATEGORIES.map((c) => ({ id: c.id, label: c.label }));
+    const { data, error } = await callAi<{ op: string; meta: { title: string; effect: string; cue: string; categoryId: string | null; difficulty: string; reps: number } }>("start", { videoId, hint, categories: cats }, "ai-motion");
+    if (error || !data) return setGen({ state: "error", msg: error || "시작하지 못했습니다." });
+    const m = data.meta;
+    setForm((f) => ({ ...f, title: m.title, effect: m.effect, cue: m.cue, category: m.categoryId || f.category, difficulty: m.difficulty, reps: m.reps, unit: "회" }));
+    setGen({ state: "running", msg: "졸라맨 모션 영상을 만드는 중… (1~3분)" });
+    for (let i = 0; i < 45; i++) {
+      await new Promise((r) => setTimeout(r, 8000));
+      const st = await callAi<{ done: boolean; path?: string; error?: string }>("status", { op: data.op }, "ai-motion");
+      if (st.error) return setGen({ state: "error", msg: st.error });
+      if (st.data?.done) {
+        if (st.data.error || !st.data.path) return setGen({ state: "error", msg: st.data.error || "생성에 실패했습니다." });
+        return setGen({ state: "done", path: st.data.path, msg: "완성! 영상을 확인하고 마음에 들면 등록하세요." });
+      }
+    }
+    setGen({ state: "error", msg: "시간이 오래 걸리고 있습니다. 잠시 뒤 다시 시도해 주세요." });
+  }
+
   const fileUrl = useMemo(() => (file ? URL.createObjectURL(file) : ""), [file]);
   useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
   const videoId = parseYouTubeId(form.url);
@@ -35,8 +64,9 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
     if (mode === "yt" && !videoId) return toast("유튜브 주소를 확인해 주세요.");
     if (mode === "yt" && clipErr) return toast(clipErr);
     if (mode === "file" && !file) return toast("영상 파일을 선택해 주세요.");
+    if (mode === "ai" && gen.state !== "done") return toast("먼저 모션 영상을 만들어 주세요.");
     setBusy(true);
-    let path: string | null = null;
+    let path: string | null = mode === "ai" ? gen.path || null : null;
     if (mode === "file" && file) {
       const { data: u } = await supabase.auth.getUser();
       const ext = file.type === "video/webm" ? "webm" : "mp4";
@@ -50,10 +80,10 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
       p_difficulty: form.difficulty, p_gear: "맨몸", p_start: mode === "yt" ? fromS ?? 0 : 0, p_end: mode === "yt" ? toS ?? null : null
     });
     setBusy(false);
-    if (error && path) await supabase.storage.from("exercise-videos").remove([path]);
+    if (error && path && mode !== "ai") await supabase.storage.from("exercise-videos").remove([path]);
     if (error) return toast("등록 실패: " + (error.message.includes("limit") ? "등록 한도(200개)를 넘었습니다." : errMsg(error)));
     toast("운동으로 등록했습니다! 해당 카테고리 루틴에 나옵니다.");
-    setForm({ ...EMPTY, category: form.category }); setFile(null);
+    setForm({ ...EMPTY, category: form.category }); setFile(null); setGen({ state: "idle" }); setHint("");
     load(); reloadExercises();
   }
   const [aiBusy, setAiBusy] = useState(false);
@@ -83,7 +113,8 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
       <form className="form-grid" onSubmit={add}>
         <div className="full" style={{ display: "flex", gap: 6 }}>
           <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "yt" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("yt")}>▶ 유튜브 주소</button>
-          <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "file" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("file")}>📁 영상 파일 올리기</button>
+          <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "file" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("file")}>📁 영상 파일</button>
+          <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "ai" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("ai")}>🤖 AI 모션 생성</button>
         </div>
         {mode === "file" && (
           <div className="full">
@@ -98,10 +129,25 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
             {fileUrl && <video src={fileUrl} controls muted loop playsInline style={{ width: "100%", borderRadius: 12, marginTop: 6, background: "#000" }} />}
           </div>
         )}
-        {mode === "yt" && <label className="form-field full">유튜브 주소
+        {mode !== "file" && <label className="form-field full">유튜브 주소
           <input placeholder="https://www.youtube.com/watch?v=..." value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
           {form.url && <small style={{ color: videoId ? "var(--accent, #4ade80)" : "#fca5a5" }}>{videoId ? "✓ 영상을 인식했습니다" : "올바른 유튜브 주소가 아닙니다"}</small>}
         </label>}
+        {mode === "ai" && (
+          <div className="full">
+            <small style={{ display: "block", color: "var(--muted)", marginBottom: 6 }}>
+              위 유튜브 영상을 Gemini가 보고 동작을 분석한 뒤, 같은 동작을 하는 <strong>졸라맨 모션 영상</strong>을 만들어 줍니다. 앱에는 유튜브 화면이 아니라 만들어진 모션만 나옵니다. (공개 영상만 가능)
+            </small>
+            <label className="form-field full">보충 설명 (선택)
+              <input maxLength={200} placeholder="예: 턱을 당기고 어깨를 뒤로 모으는 동작" value={hint} onChange={(e) => setHint(e.target.value)} />
+            </label>
+            <button type="button" className="btn-secondary" style={{ marginTop: 6 }} disabled={!videoId || gen.state === "running"} onClick={makeMotion}>
+              {gen.state === "running" ? "만드는 중…" : gen.state === "done" ? "🔁 다시 만들기" : "✨ Gemini로 모션 만들기"}
+            </button>
+            {gen.msg && <div style={{ fontSize: "0.8rem", marginTop: 6, color: gen.state === "error" ? "#fca5a5" : "#cbd5e1" }}>{gen.msg}</div>}
+            {genUrl && <video src={genUrl} autoPlay loop muted playsInline controls style={{ height: "min(50vh, 420px)", display: "block", margin: "8px auto 0", borderRadius: 12, background: "#000", maxWidth: "100%" }} />}
+          </div>
+        )}
         {mode === "yt" && videoId && (
           <div className="full" style={{ position: "relative" }}>
             <iframe title="미리보기" src={embedSrc(videoId, fromS || 0, toS)} key={`${videoId}:${fromS}:${toS}`} style={{ width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }} />
@@ -150,7 +196,7 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
         <label className="form-field full">1회당 걸리는 시간(초)
           <input type="number" min={0.5} max={20} step={0.5} required value={form.sec} onChange={(e) => setForm({ ...form, sec: Number(e.target.value) })} />
         </label>
-        <button className="btn-primary full-btn" disabled={busy || (mode === "yt" ? !videoId : !file)}>{busy ? "등록 중…" : "운동으로 등록"}</button>
+        <button className="btn-primary full-btn" disabled={busy || (mode === "yt" ? !videoId : mode === "file" ? !file : gen.state !== "done")}>{busy ? "등록 중…" : "운동으로 등록"}</button>
       </form>
 
       <div className="stage-list" style={{ marginTop: 12 }}>

@@ -118,3 +118,17 @@ delete from auth.mfa_factors where user_id = (select id from auth.users where em
 - `내 상태 → 인바디 결과 등록`에서 직접 입력하거나, 결과지 사진을 올리면 AI가 숫자를 읽어 채웁니다(확인 후 저장). 사진 인식은 AI 설치(위 007 절차)가 필요하며, **`ai-coach` 함수를 최신 `index.ts`로 다시 Deploy** 해야 합니다.
 - 사진은 저장하지 않고 인식 요청에만 쓰입니다(긴 변 1400px로 줄여 전송).
 - 해석 기준(인바디 공개 가이드): BMI 18.5~24.99, 체지방률 남 10~20% / 여 18~28%, 내장지방 면적 100cm² 이하, 세포외수분비 0.390 이하.
+
+## 012 — Gemini 로 모션(졸라맨) 영상 자동 생성
+유튜브 주소를 넣으면 **Gemini 가 영상 속 동작을 분석**하고 **Veo 가 졸라맨 모션 영상을 만들어** 운동으로 등록할 수 있습니다.
+(`관리자/사장님 → 영상으로 운동 등록 → 🤖 AI 모션 생성`)
+
+설치 순서 (직접 하셔야 합니다. 구글 계정 아이디·비밀번호는 앱이나 저에게 알려주지 않아도 됩니다)
+1. SQL: `supabase/RUN_PENDING.sql` 실행 (012 포함).
+2. Gemini API 키: aistudio.google.com 에 본인 구글 계정으로 로그인 → `Get API key` 로 키 생성.
+   영상 생성(Veo)은 **유료 결제(Billing) 연결**이 필요합니다. 요금은 생성 영상 길이(초)당 부과되며, 1건에 대략 1달러 안팎입니다. 정확한 금액은 Google 공식 요금표를 확인하세요.
+3. Supabase 대시보드 → Edge Functions → Secrets 에 `GEMINI_API_KEY` 로 직접 저장. (키는 채팅·GitHub 에 올리지 마세요)
+4. Edge Functions → 새 함수 `ai-motion` 을 만들고 `supabase/functions/ai-motion/index.ts` 내용을 붙여넣어 Deploy.
+5. (선택) Google 이 모델 이름을 바꾸면 Secrets 의 `GEMINI_ANALYZE_MODEL`(기본 `gemini-2.5-flash`), `GEMINI_VIDEO_MODEL`(기본 `veo-3.1-fast-generate-preview`)로 바꿀 수 있습니다.
+
+안전장치: 관리자·사장님(OTP)만 사용 · 하루 생성 한도(관리자 6회, 사장님 3회) · 생성 전 요금 안내 확인 · 안전 필터에 걸리면 안내 · 만든 영상은 내 폴더에만 저장.
