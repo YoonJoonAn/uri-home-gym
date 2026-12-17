@@ -110,9 +110,10 @@ export const CATEGORIES: Category[] = [
         id: "neck",
         dayIndex: null,
         label: "🦒 목·거북목 스트레칭",
-        desc: "목·거북목·일자목 관련 스트레칭 모음 (5종)",
+        desc: "목·거북목·일자목 관련 스트레칭 모음 (6종)",
         items: [
           { id: "neck_1", title: "거북목·일자목 통증 완화 2주 운동", effect: "거북목·일자목으로 뭉친 목·어깨 풀기 (영상을 보며 따라 하기)", gear: "맨몸", gymNo: "#07 스트레칭 존", muscleGroup: "shoulder", difficulty: "쉬움", reps: 10, unit: "회", type: "gif", gifUrl: "https://gymvisual.com/img/p/4/2/6/2/2/42622.gif", embedId: "OYzPufYzDbY", repMs: 3000, cue: "영상 속 동작을 천천히 따라 하세요. 통증이 있거나 팔이 저리면 바로 중단하세요." },
+          { id: "neck_2", title: "거북목·라운드숄더 바로잡기", effect: "앞으로 나온 목과 굽은 어깨 정렬 (영상을 보며 따라 하기)", gear: "맨몸", gymNo: "#07 스트레칭 존", muscleGroup: "shoulder", difficulty: "쉬움", reps: 10, unit: "회", type: "gif", gifUrl: "https://i.ytimg.com/vi/mf_7ZSmXb3Q/hq2.jpg", embedId: "mf_7ZSmXb3Q", portrait: true, repMs: 3000, cue: "영상 속 동작을 천천히 따라 하세요. 어깨를 뒤로 말지 말고 목을 길게 세운 느낌으로, 통증이나 저림이 있으면 바로 중단하세요." },
           { id: "ro_1", title: "폼롤러 흉추(등) 펴기", effect: "굽은 등 · 거북목 완화 및 흉추 가동성", gear: "폼롤러 · 매트", gymNo: "#07 스트레칭 존", muscleGroup: "back", difficulty: "쉬움", reps: 15, unit: "회", type: "gif", gifUrl: "https://gymvisual.com/img/p/4/2/6/2/2/42622.gif", repMs: 2400, cue: "날개뼈 아래에 폼롤러를 대고 머리 뒤를 받친 채, 숨을 내쉬며 등을 천천히 뒤로 젖히세요." },
           { id: "age40_10", title: "폼롤러 흉추(굽은 등) 펴기", effect: "40대 이후 라운드 숄더·거북목 교정", gear: "폼롤러 · 매트", gymNo: "#07 스트레칭 존", muscleGroup: "back", difficulty: "어려움", reps: 15, unit: "회", type: "gif", gifUrl: "https://gymvisual.com/img/p/4/2/6/2/2/42622.gif", repMs: 2300, cue: "날개뼈 아래에 폼롤러를 대고 머리 뒤를 손으로 받친 채, 숨을 내쉬며 가슴을 활짝 열고 등을 부드럽게 펴세요." },
           { id: "age40_12", title: "거북목 신전 스트레칭", effect: "일자목·거북목·경추 디스크 예방", gear: "맨몸", gymNo: "#07 스트레칭 존", muscleGroup: "shoulder", difficulty: "쉬움", reps: 10, unit: "회", type: "gif", gifUrl: "https://gymvisual.com/img/p/4/2/6/2/2/42622.gif", repMs: 2200, cue: "허리를 곧게 펴고 양쪽 날개뼈를 뒤로 모은 상태에서 턱을 들며 고개를 천천히 뒤로 젖혀주세요. (팔 저림 시 중단)" },

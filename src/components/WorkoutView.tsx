@@ -72,7 +72,7 @@ function ClipPlayer({ st }: { st: ExerciseItem }) {
       src={embedSrc(st.embedId!, st.startSec || 0, st.endSec)}
       allow="autoplay; encrypted-media; picture-in-picture"
       referrerPolicy="strict-origin-when-cross-origin"
-      style={{ width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }}
+      style={st.portrait ? { height: "min(62vh, 520px)", aspectRatio: "9 / 16", maxWidth: "100%", display: "block", margin: "0 auto", border: 0, borderRadius: 12 } : { width: "100%", aspectRatio: "16 / 9", border: 0, borderRadius: 12 }}
     />
   );
 }

@@ -15,6 +15,7 @@ export interface ExerciseItem {
   unit?: string;
   type?: string;
   gifUrl?: string;
+  portrait?: boolean; // 세로 영상(쇼츠)
   embedId?: string; // 앱 안에서 재생하는 영상 ID (링크 노출 없음)
   videoUrl?: string;
   repMs?: number;
