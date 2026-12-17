@@ -114,10 +114,19 @@ export default function ExerciseManager({ scope }: { scope: "global" | "branch" 
         <div className="full" style={{ display: "flex", gap: 6 }}>
           <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "yt" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("yt")}>▶ 유튜브 주소</button>
           <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "file" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("file")}>📁 영상 파일</button>
-          <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "ai" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("ai")}>🤖 AI 모션 생성</button>
+          <button type="button" className="btn-secondary" style={{ flex: 1, ...(mode === "ai" ? { outline: "2px solid var(--accent, #38bdf8)" } : {}) }} onClick={() => setMode("ai")}>🤖 API 자동 생성</button>
         </div>
         {mode === "file" && (
           <div className="full">
+            <div className="tip-box" style={{ marginBottom: 8, fontSize: "0.78rem", lineHeight: 1.6 }}>
+              <strong>Gemini 앱(웹)에서 만든 영상을 올리는 방법</strong><br />
+              1) 아래에 참고할 유튜브 주소를 붙여넣고 <strong>요청문 복사</strong> → 2) Gemini 앱에 붙여넣어 졸라맨 영상 생성 → 3) 만들어진 mp4를 내려받아 아래에 올리기
+              <input style={{ marginTop: 6 }} placeholder="참고 유튜브 주소 (선택)" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} />
+              <button type="button" className="btn-secondary" style={{ marginTop: 6 }} onClick={() => {
+                const text = `아래 유튜브 영상 속 운동 동작을 분석해서, 같은 동작을 하는 흰색 졸라맨(둥근 머리, 가는 팔다리)이 어두운 남색 배경에서 천천히 1회를 부드럽게 반복(루프)하는 8초 이내 세로 영상(mp4)으로 만들어 주세요. 글자·로고·다른 사물·실제 사람은 넣지 마세요.\n영상: ${form.url.trim() || "(여기에 유튜브 주소)"}`;
+                navigator.clipboard?.writeText(text).then(() => toast("요청문을 복사했습니다. Gemini 앱에 붙여넣으세요."), () => toast("복사에 실패했습니다."));
+              }}>📋 Gemini에 붙여넣을 요청문 복사</button>
+            </div>
             <label className="form-field full">영상 파일 (mp4·webm, {MAX_MB}MB 이하, 짧게 반복되는 영상 권장)
               <input type="file" accept="video/mp4,video/webm" onChange={(e) => {
                 const f = e.target.files?.[0] || null;
